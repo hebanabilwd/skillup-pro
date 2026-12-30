@@ -96,7 +96,7 @@ export default function Reports() {
       summary: { employees: who ? 1 : scope.length, present: presentCount, late: rr.rows.filter((x) => Number(x[4] || 0) > 0).length, absent: rr.rows.filter((x) => Number(x[5] || 0) > 0 || x[3] === 'Absent' || x[3] === 'غائب').length, onLeave: who ? rr.rows.filter((x) => (x[6] || '—') !== '—').length : rr.rows.filter((x) => Number(x[6] || 0) > 0).length, tasks: tasks.filter((t) => t.status !== 'done').length },
     }
   }
-  const doPdf = async () => { setBusy(true); try { const pages = await downloadPdf(dailyInput()); window.setTimeout(() => alert(L(`تم تنزيل PDF في ${pages} صفحة`, `PDF downloaded (${pages} page${pages > 1 ? 's' : ''})`)), 200) } finally { setBusy(false) } }
+  const doPdf = async () => { setBusy(true); setPdfInfo(''); try { const pages = await downloadPdf(dailyInput()); setPdfInfo(L(`تم تنزيل PDF — ${pages} صفحة`, `PDF downloaded — ${pages} page${pages > 1 ? 's' : ''}`)) } finally { setBusy(false) } }
   const doXlsx = () => downloadXlsx(dailyInput())
   if (loading) return <Spinner />
   return <div className="space-y-4">
@@ -131,6 +131,7 @@ export default function Reports() {
         <button onClick={() => { const n = new Date(); setFrom(iso(new Date(n.getFullYear(), n.getMonth(), 1))); setTo(iso(n)) }} className="btn-ghost text-[11px]">{L('هذا الشهر', 'This month')}</button>
         <button onClick={doPdf} disabled={busy} className="btn-primary text-xs"><FileIcon size={14} />{busy ? L('جاري التحضير...', 'Preparing...') : 'PDF'}</button>
         <button onClick={doXlsx} className="btn-outline text-xs"><FileSpreadsheet size={14} />Excel (.xlsx)</button>
+        {pdfInfo && <span className="rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/10">{pdfInfo}</span>}
       </div>
       <p className="px-4 pb-2 text-[11px] text-slate-500">{L('دي معاينة مطابقة للـ PDF. لو الفترة طويلة التقرير بيتقسم صفحات مرتبة من غير ما يقطع صف.', 'This preview matches the PDF. Long periods are split across pages without cutting a row.')}</p>
       <div className="overflow-auto px-4 pb-4"><div ref={previewRef} className="mx-auto w-[794px] origin-top scale-[0.72] shadow-lift" style={{ marginBottom: -220 }} /></div>
