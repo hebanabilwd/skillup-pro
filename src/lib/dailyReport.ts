@@ -24,7 +24,10 @@ const esc = (s: any) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;
 export function buildReportNode(d: DailyReportInput): HTMLElement {
   const ar = d.lang === 'ar'
   const dir = ar ? 'rtl' : 'ltr'
-  const title = d.scope === 'employee' ? (ar ? 'تقرير يوم الموظف' : 'Employee daily report') : (ar ? 'التقرير اليومي للموظفين' : 'Daily attendance report')
+  const period = d.date.includes('→')
+  const title = d.scope === 'employee'
+    ? (ar ? (period ? 'تقرير الموظف للفترة' : 'تقرير يوم الموظف') : (period ? 'Employee period report' : 'Employee daily report'))
+    : (ar ? (period ? 'تقرير الموظفين للفترة' : 'التقرير اليومي للموظفين') : (period ? 'Employees period report' : 'Daily attendance report'))
   const company = ar ? (d.tenantNameAr || d.tenantName) : d.tenantName
   const initials = (company || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('')
   const head = d.head || [ar ? 'الكود' : 'Code', ar ? 'الاسم' : 'Employee']

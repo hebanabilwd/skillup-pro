@@ -93,7 +93,7 @@ export default function Reports() {
       primary: tenant?.primary_color || '#1E3A8A', secondary: tenant?.secondary_color || '#7C3AED', accent: tenant?.accent_color || '#06B6D4',
       date: from === to ? from : `${from} → ${to}`, lang: lang as 'ar' | 'en', scope: (who ? 'employee' : 'company') as 'employee' | 'company',
       mode: r.mode, head: r.head, rows: r.rows,
-      summary: { employees: who ? 1 : scope.length, present: presentCount, late: rr.rows.filter((x) => Number(x[4] || 0) > 0).length, absent: rr.rows.filter((x) => Number(x[5] || 0) > 0 || x[3] === 'Absent' || x[3] === 'غائب').length, onLeave: rr.rows.filter((x) => (x[6] || '—') !== '—').length, tasks: tasks.filter((t) => t.status !== 'done').length },
+      summary: { employees: who ? 1 : scope.length, present: presentCount, late: rr.rows.filter((x) => Number(x[4] || 0) > 0).length, absent: rr.rows.filter((x) => Number(x[5] || 0) > 0 || x[3] === 'Absent' || x[3] === 'غائب').length, onLeave: who ? rr.rows.filter((x) => (x[6] || '—') !== '—').length : rr.rows.filter((x) => Number(x[6] || 0) > 0).length, tasks: tasks.filter((t) => t.status !== 'done').length },
     }
   }
   const doPdf = async () => { setBusy(true); try { const pages = await downloadPdf(dailyInput()); window.setTimeout(() => alert(L(`تم تنزيل PDF في ${pages} صفحة`, `PDF downloaded (${pages} page${pages > 1 ? 's' : ''})`)), 200) } finally { setBusy(false) } }
