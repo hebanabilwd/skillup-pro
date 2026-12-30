@@ -48,7 +48,10 @@ export default function ImportEmployees({ open, onClose, deps, existingCodes, on
   const readFile = async (file: File) => {
     setFileName(file.name)
     const buf = await file.arrayBuffer()
-    const wb = XLSX.read(buf, { cellDates: false })
+    const isCsv = /\.(csv|txt)$/i.test(file.name) || file.type === 'text/csv'
+    const wb = isCsv
+      ? XLSX.read(new TextDecoder('utf-8').decode(buf), { cellDates: false, type: 'string' })
+      : XLSX.read(buf, { cellDates: false })
     const sheet = wb.Sheets[wb.SheetNames[0]]
     const json: any[] = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: true })
     const parsed = json.map((raw, i) => {
