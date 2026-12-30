@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { notify } from '../lib/notify'
 import { useAuth } from '../lib/auth'
 import { useI18n, pick } from '../lib/i18n'
 import { Card, CardHead, Badge, Spinner, Table, Progress, Modal, Field, Input, Select, useToast, fmtDate, Tabs } from '../components/ui'
@@ -32,6 +33,7 @@ export default function Leave() {
     })
     if (error) return toast(error.message, 'err')
     await supabase.from('audit_logs').insert({ tenant_id: tenant.id, actor_id: profile.id, actor_name: profile.full_name, action: 'request.created', entity: 'requests', detail: form.type })
+    await notify({ tenantId: tenant.id, title: `New ${form.type} request from ${profile.full_name}`, titleAr: `طلب ${form.type} جديد من ${profile.full_name}`, kind: 'leave' })
     toast(t('common.saved')); setOpen(false); load()
   }
 

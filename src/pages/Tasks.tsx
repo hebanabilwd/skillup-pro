@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { notify } from '../lib/notify'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
 import { Card, Badge, statusTone, Spinner, useToast, Modal, Field, Input, Select, fmtDate, Tabs, cn } from '../components/ui'
@@ -19,6 +20,7 @@ export default function Tasks() {
   useEffect(() => { load() }, [])
   const add = async () => {
     const { error } = await supabase.from('tasks').insert({ ...f, tenant_id: tenant.id, assignee_id: f.assignee_id || null, due_date: f.due_date || null, created_by: profile.full_name })
+    await notify({ tenantId: tenant.id, title: `New task: ${f.title}`, titleAr: `مهمة جديدة: ${f.title}`, body: f.priority ? `Priority: ${f.priority}` : undefined, kind: 'task' })
     if (error) return toast(error.message, 'err')
     toast(t('common.saved')); setOpen(false); load()
   }

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { notify } from '../lib/notify'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
 import { Card, CardHead, Badge, statusTone, Spinner, Table, fmtDate, fmtMoney, useToast, Stat, Modal, downloadCSV, Input, Tabs } from '../components/ui'
@@ -40,6 +41,7 @@ export default function Payroll() {
     if (e2) { setBusy(false); return toast(e2.message, 'err') }
     await supabase.from('payroll_runs').update({ employee_count: rows.length, total_gross: rows.reduce((a, b) => a + b.gross, 0), total_net: rows.reduce((a, b) => a + b.net, 0) }).eq('id', newRun.id)
     await supabase.from('audit_logs').insert({ tenant_id: tenant.id, actor_id: profile.id, actor_name: profile.full_name, action: 'payroll.processed', entity: 'payroll_runs', entity_id: newRun.id, detail: `Payroll ${month}` })
+    await notify({ tenantId: tenant.id, title: `Payroll for ${month} is ready`, titleAr: `مسير رواتب ${month} جاهز`, body: 'Draft created, waiting for approval.', kind: 'payroll' })
     setBusy(false); toast(t('common.saved')); load()
   }
   const approve = async () => {

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { notify } from '../lib/notify'
 import { useAuth } from '../lib/auth'
 import { useI18n, pick } from '../lib/i18n'
 import { Card, Badge, Spinner, fmtDate, useToast, Modal, Field, Input } from '../components/ui'
@@ -10,7 +11,7 @@ export default function Announcements() {
   const [f, setF] = useState<any>({ title: '', title_ar: '', body: '', body_ar: '' })
   const load = async () => { const { data } = await supabase.from('announcements').select('*').order('published_at', { ascending: false }); setRows(data || []); setLoading(false) }
   useEffect(() => { load() }, [])
-  const add = async () => { const { error } = await supabase.from('announcements').insert({ ...f, tenant_id: tenant.id, created_by: profile.full_name }); if (error) return toast(error.message, 'err'); toast(t('common.saved')); setOpen(false); load() }
+  const add = async () => { const { error } = await supabase.from('announcements').insert({ ...f, tenant_id: tenant.id, created_by: profile.full_name }); if (error) return toast(error.message, 'err'); await notify({ tenantId: tenant.id, title: `Announcement: ${f.title}`, titleAr: `إعلان: ${f.title}`, kind: 'announcement' }); toast(t('common.saved')); setOpen(false); load() }
   if (loading) return <Spinner />
   return <div className="space-y-4">
     <div className="flex items-end justify-between"><div><h1 className="text-xl font-extrabold tracking-tight">{t('nav.announcements')}</h1><p className="text-xs text-slate-500">{rows.length}</p></div>
