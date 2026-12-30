@@ -4,13 +4,40 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useI18n, pick } from '../lib/i18n'
 import { Card, CardHead, Badge, statusTone, Tabs, Avatar, Spinner, fmtDate, fmtMoney, fmtTime, Field, Input, Modal, useToast, Table, Progress } from '../components/ui'
-import { ArrowLeft, Mail, Phone, Building2, CalendarDays, Wallet, FileText, Archive } from 'lucide-react'
+import { ArrowLeft, Mail, Phone, Building2, CalendarDays, Wallet, FileText, Archive, KeyRound, UserPlus, Copy, Eye } from 'lucide-react'
+import { createClient } from '@supabase/supabase-js'
+import { SUPABASE_URL, SUPABASE_KEY } from '../lib/supabase'
 
 export default function EmployeeDetail() {
   const { id } = useParams(); const nav = useNavigate()
   const { tenant, lang, can, profile } = useAuth(); const { t } = useI18n(); const toast = useToast()
   const [e, setE] = useState<any>(null); const [deps, setDeps] = useState<any[]>([]); const [att, setAtt] = useState<any[]>([]); const [leave, setLeave] = useState<any[]>([]); const [docs, setDocs] = useState<any[]>([]); const [pay, setPay] = useState<any[]>([])
   const [tab, setTab] = useState('profile'); const [edit, setEdit] = useState(false); const [form, setForm] = useState<any>({})
+  const [acc, setAcc] = useState<any>(null); const [accBusy, setAccBusy] = useState(false); const [showPw, setShowPw] = useState(false); const [accEmail, setAccEmail] = useState(''); const [accPw, setAccPw] = useState('')
+  const genPw = () => { const set = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#%*-_'; const a = new Uint32Array(12); crypto.getRandomValues(a); return 'Emp' + Array.from(a).map((n) => set[n % set.length]).join('') }
+  const loadAcc = async () => { const { data } = await supabase.from('profiles').select('id,email').eq('employee_id', id).maybeSingle(); setAcc(data) }
+  useEffect(() => { loadAcc() }, [id])
+  const createAccount = async () => {
+    if (!e) return
+    const email = (accEmail || e.email || '').trim().toLowerCase()
+    const pw = accPw || genPw()
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast(lang === 'ar' ? 'اكتب إيميل صحيح' : 'Enter a valid email', 'err')
+    setAccBusy(true)
+    try {
+      const tmp = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: 'emp-' + id } })
+      const { data: up, error } = await tmp.auth.signUp({ email, password: pw })
+      if (error) throw error
+      const uid = up.user?.id
+      if (!uid) throw new Error('no user id')
+      const { data: roleRow } = await supabase.from('roles').select('id').eq('tenant_id', tenant.id).eq('name_en', 'Employee').maybeSingle()
+      const { error: pErr } = await supabase.from('profiles').insert({ id: uid, tenant_id: tenant.id, role_id: roleRow?.id, full_name: `${e.first_name} ${e.last_name}`.trim(), email, employee_id: id, must_change_password: true, lang: lang })
+      if (pErr) throw pErr
+      await supabase.from('employees').update({ email, initial_password: pw }).eq('id', id)
+      await supabase.from('audit_logs').insert({ tenant_id: tenant.id, actor_id: profile.id, actor_name: profile.full_name, action: 'user.created', entity: 'profiles', entity_id: uid, detail: `Login account for ${e.code} (${email})` })
+      toast(lang === 'ar' ? 'اتعمل حساب الدخول' : 'Login account created')
+      setAccPw(''); loadAcc(); load()
+    } catch (err: any) { toast(String(err.message || err), 'err') } finally { setAccBusy(false) }
+  }
 
   const load = async () => {
     const { data } = await supabase.from('employees').select('*').eq('id', id).maybeSingle()
@@ -74,7 +101,7 @@ export default function EmployeeDetail() {
       </div>
     </Card>
 
-    <Tabs value={tab} onChange={setTab} tabs={[{ key: 'profile', label: t('emp.personal') }, { key: 'attendance', label: t('emp.attendance') }, { key: 'leave', label: t('emp.leave') }, { key: 'payslips', label: t('emp.payroll') }, { key: 'documents', label: t('emp.documents') }]} />
+    <Tabs value={tab} onChange={setTab} tabs={[{ key: 'profile', label: t('emp.personal') }, { key: 'attendance', label: t('emp.attendance') }, { key: 'leave', label: t('emp.leave') }, { key: 'payslips', label: t('emp.payroll') }, { key: 'documents', label: t('emp.documents') }, { key: 'account', label: lang === 'ar' ? 'حساب الدخول' : 'Login account' }]} />
 
     {tab === 'profile' && <Card className="p-5"><div className="grid gap-4 sm:grid-cols-2">
       {[[t('common.department'), pick(deps.find((d) => d.id === e.department_id) || {}, 'name', lang)], [t('common.branch'), '—'], [t('common.joinDate'), fmtDate(e.join_date, lang)], [t('common.type'), e.employment_type], ['National ID', e.national_id || '—'], ['Birth date', fmtDate(e.birth_date, lang)], ['Address', e.address || '—'], ['Emergency', e.emergency_name ? `${e.emergency_name} · ${e.emergency_phone}` : '—']].map(([k, v], i) =>
@@ -93,6 +120,28 @@ export default function EmployeeDetail() {
     {tab === 'payslips' && <Card><Table head={[t('common.month'), t('pay.gross'), t('pay.deductions'), t('pay.net'), t('common.status')]}>
       {pay.map((p) => <tr key={p.id} className="row-hover"><td className="td">{fmtDate(p.payroll_runs?.month, lang)}</td><td className="td">{fmtMoney(p.gross, cur, lang)}</td><td className="td">{fmtMoney((p.insurance || 0) + (p.tax || 0) + (p.absence_deduction || 0), cur, lang)}</td><td className="td font-bold">{fmtMoney(p.net, cur, lang)}</td><td className="td"><Badge tone={statusTone(p.payroll_runs?.status)}>{t('pay.' + p.payroll_runs?.status)}</Badge></td></tr>)}
     </Table></Card>}
+
+    {tab === 'account' && <Card><CardHead title={lang === 'ar' ? 'حساب الدخول' : 'Login account'} sub={lang === 'ar' ? 'الحساب بيتعمل من الـ HR ومربوط بملف الموظف' : 'Created by HR and linked to this employee record'} />
+      <div className="space-y-3 px-5 pb-5">
+        {acc ? <>
+          <div className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-white/5">
+            <div className="flex justify-between"><span className="text-slate-500">{t('common.email')}</span><span className="font-mono text-xs font-bold">{acc.email}</span></div>
+            <div className="mt-1 flex items-center justify-between"><span className="text-slate-500">{lang === 'ar' ? 'الباسورد الأولي' : 'Initial password'}</span>
+              <span className="flex items-center gap-2 font-mono text-xs font-bold">{e.initial_password ? (showPw ? e.initial_password : '••••••••') : '—'}
+                {e.initial_password && <><button onClick={() => setShowPw((v) => !v)} className="btn-ghost p-1"><Eye size={13} /></button>
+                <button onClick={() => { navigator.clipboard?.writeText(`Email: ${acc.email}\nPassword: ${e.initial_password}\nLogin: https://hebanabilwd.github.io/skillup-pro/`); toast('Copied') }} className="btn-ghost p-1"><Copy size={13} /></button></>}</span></div>
+          </div>
+          <p className="text-[11px] text-slate-500">{e.initial_password ? (lang === 'ar' ? 'الباسورد ده ظاهر لك لحد ما الموظف يغيّره بنفسه، وبعدها بيختفي نهائي.' : 'Visible to you until the employee changes it, then it is cleared for good.') : (lang === 'ar' ? 'الموظف غيّر الباسورد، فمبقاش ظاهر.' : 'The employee changed their password, so it is no longer stored.')}</p>
+          <p className="text-[11px] text-slate-400">{lang === 'ar' ? 'أول دخول الموظف لازم يغيّر الباسورد (تأكيد بالإيميل).' : 'On first sign-in the employee must set a new password (email confirmation).'}</p>
+        </> : <>
+          <Field label={t('common.email')}><Input value={accEmail || e.email || ''} onChange={(ev: any) => setAccEmail(ev.target.value)} placeholder="name@isg-arias.com" /></Field>
+          <Field label={lang === 'ar' ? 'الباسورد الأولي (هيتسلم للموظف)' : 'Initial password (handed to the employee)'}>
+            <div className="flex gap-2"><Input value={accPw} onChange={(ev: any) => setAccPw(ev.target.value)} placeholder={lang === 'ar' ? 'اتركه فاضي لتوليد واحد' : 'Leave empty to generate one'} /><button className="btn-outline text-xs" onClick={() => setAccPw(genPw())}>{lang === 'ar' ? 'توليد' : 'Generate'}</button></div>
+          </Field>
+          <button onClick={createAccount} disabled={accBusy} className="btn-primary text-xs"><UserPlus size={14} />{accBusy ? t('common.loading') : (lang === 'ar' ? 'إنشاء حساب دخول' : 'Create login account')}</button>
+          <p className="text-[11px] text-slate-400">{lang === 'ar' ? 'الموظف مش بيسجل بنفسه — الحساب بيتعمل هنا وبيتسلم له الإيميل والباسورد.' : 'Employees do not self-register: the account is created here and the credentials are handed over.'}</p>
+        </>}
+      </div></Card>}
 
     {tab === 'documents' && <Card><Table head={[t('common.name'), t('doc.category'), t('common.date')]}>
       {docs.map((d) => <tr key={d.id} className="row-hover"><td className="td flex items-center gap-2"><FileText size={14} className="text-slate-400" />{d.name}</td><td className="td">{d.category}</td><td className="td">{fmtDate(d.uploaded_at, lang)}</td></tr>)}
