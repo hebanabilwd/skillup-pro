@@ -1,0 +1,15 @@
+import { chromium } from 'playwright-core'
+const B='https://hebanabilwd.github.io/skillup-pro/'
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']})
+const p=await (await b.newContext({viewport:{width:1440,height:1080}})).newPage()
+await p.goto(B,{waitUntil:'networkidle'});await p.evaluate(()=>localStorage.clear())
+await p.goto(B,{waitUntil:'networkidle'})
+await p.getByText('Platform owner',{exact:true}).click();await p.waitForTimeout(6000)
+await p.goto(B+'#/platform',{waitUntil:'domcontentloaded'});await p.waitForTimeout(4000)
+const html=await p.evaluate(()=>{const els=Array.from(document.querySelectorAll('*')).filter(e=>e.textContent&&e.textContent.trim()==='Companies');const last=els[els.length-1];return last?last.outerHTML.slice(0,300):'none'})
+console.log('EL:',html)
+await p.evaluate(()=>{const els=Array.from(document.querySelectorAll('*')).filter(e=>e.textContent&&e.textContent.trim()==='Companies');const last=els[els.length-1];last&&last.click()})
+await p.waitForTimeout(2500)
+console.log('BTNS:',JSON.stringify(await p.locator('button').allInnerTexts()))
+await p.screenshot({path:'/downloads/dbg-platform.png'})
+await b.close()

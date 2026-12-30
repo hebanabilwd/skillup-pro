@@ -7,7 +7,7 @@ import { Modal, Field, Input, Table, Badge, useToast, cn } from './ui'
 import { Upload, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-react'
 
 const ALIASES: Record<string, string[]> = {
-  code: ['code', 'employee id', 'employeeid', 'id', 'كود', 'الرقم الوظيفي', 'رقم الموظف'],
+  code: ['code', 'employee id', 'employeeid', 'id', 'كود', 'الكود', 'كود الموظف', 'الرقم الوظيفي', 'رقم الموظف'],
   first_name: ['first name', 'firstname', 'first', 'الاسم الأول', 'الاسم الاول', 'الاسم'],
   last_name: ['last name', 'lastname', 'last', 'surname', 'اسم العائلة', 'العائلة', 'اللقب'],
   first_name_ar: ['first name ar', 'arabic first name', 'الاسم بالعربي'],
