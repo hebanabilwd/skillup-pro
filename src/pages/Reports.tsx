@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth'
 import { useI18n, pick } from '../lib/i18n'
 import { Card, CardHead, Spinner, Table, fmtDate, fmtMoney, downloadCSV, Tabs, Stat, BarChart } from '../components/ui'
 import { Download, Printer, FileSpreadsheet, FileText as FileIcon } from 'lucide-react'
-import { downloadPdf, downloadXlsx } from '../lib/dailyReport'
+import { downloadPdf, downloadXlsx, buildReportNode } from '../lib/dailyReport'
 import type { DailyRow } from '../lib/dailyReport'
 
 const iso = (d: Date) => d.toISOString().slice(0, 10)
@@ -71,6 +71,13 @@ export default function Reports() {
     rows: dailyRows(),
     summary: { employees: dailyRows().length, present: dailyRows().filter((r) => ['Present', 'Late', 'Remote', 'حاضر', 'متأخر', 'عن بعد'].includes(r.status)).length, late: dailyRows().filter((r) => (r.late || 0) > 0).length, absent: dailyRows().filter((r) => ['Absent', 'غائب'].includes(r.status)).length, onLeave: dailyRows().filter((r) => r.leave).length, tasks: tasks.filter((t) => t.status !== 'done').length },
   })
+  const previewRef = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (tab !== 'daily' || !previewRef.current) return
+    const node = buildReportNode(dailyInput())
+    previewRef.current.innerHTML = ''
+    previewRef.current.appendChild(node)
+  })
   const doPdf = async () => { setBusy(true); try { await downloadPdf(dailyInput()) } finally { setBusy(false) } }
   const doXlsx = () => downloadXlsx(dailyInput())
   if (loading) return <Spinner />
@@ -104,7 +111,8 @@ export default function Reports() {
         <button onClick={doPdf} disabled={busy} className="btn-primary text-xs"><FileIcon size={14} />{busy ? L('جاري التحضير...', 'Preparing...') : 'PDF'}</button>
         <button onClick={doXlsx} className="btn-outline text-xs"><FileSpreadsheet size={14} />Excel (.xlsx)</button>
       </div>
-      <p className="px-4 pb-4 text-[11px] text-slate-500">{L('التقرير بيطلع صفحة واحدة: هيدر باللوجو والاسم والتاريخ، ملخص أرقام، وجدول الموظفين.', 'The PDF is one page: header with logo, name and date, a summary strip, and the employee table.')}</p>
+      <p className="px-4 pb-2 text-[11px] text-slate-500">{L('التقرير بيطلع صفحة واحدة: هيدر باللوجو والاسم والتاريخ، ملخص أرقام، وجدول الموظفين. دي معاينة مطابقة للـ PDF:', 'The PDF is one page: header with logo, name and date, a summary strip, and the employee table. This preview is what the PDF looks like:')}</p>
+      <div className="overflow-auto px-4 pb-4"><div ref={previewRef} className="mx-auto w-[794px] origin-top scale-[0.72] shadow-lift" style={{ marginBottom: -220 }} /></div>
     </Card>}
 
     {tab === 'attendance' && <Card><CardHead title={L('الحضور الشهري', 'Monthly attendance')} right={<div className="flex gap-2"><PrintBtn /><ExportBtn name="attendance-monthly.csv" rows={[['Code', 'Employee', 'Department', 'Date', 'Status', 'Late (min)', 'Overtime (min)'], ...attF.map((a) => [emps.find((e) => e.id === a.employee_id)?.code || '', name(a.employee_id), deptName(emps.find((e) => e.id === a.employee_id)?.department_id), a.date, a.status, a.late_minutes || 0, a.overtime_minutes || 0])]} /></div>} />
