@@ -91,7 +91,7 @@ export default function Reports() {
     return {
       tenantName: tenant?.name || '', tenantNameAr: tenant?.name_ar, logo: tenant?.logo_url || null,
       primary: tenant?.primary_color || '#1E3A8A', secondary: tenant?.secondary_color || '#7C3AED', accent: tenant?.accent_color || '#06B6D4',
-      date: from === to ? from : `${from} → ${to}`, lang: lang as 'ar' | 'en', scope: (who ? 'employee' : 'company') as 'employee' | 'company',
+      date: from === to ? fmtDate(from, lang) : `${L('من', 'From')} ${fmtDate(from, lang)} ${L('إلى', 'to')} ${fmtDate(to, lang)}`, lang: lang as 'ar' | 'en', scope: (who ? 'employee' : 'company') as 'employee' | 'company',
       mode: r.mode, head: r.head, rows: r.rows,
       summary: { employees: who ? 1 : scope.length, present: presentCount, late: rr.rows.filter((x) => Number(x[4] || 0) > 0).length, absent: rr.rows.filter((x) => Number(x[5] || 0) > 0 || x[3] === 'Absent' || x[3] === 'غائب').length, onLeave: who ? rr.rows.filter((x) => (x[6] || '—') !== '—').length : rr.rows.filter((x) => Number(x[6] || 0) > 0).length, tasks: tasks.filter((t) => t.status !== 'done').length },
     }
