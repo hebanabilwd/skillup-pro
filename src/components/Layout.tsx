@@ -56,6 +56,7 @@ const mySpace: Item[] = [
   { to: '/app/me/leave', key: 'nav.myLeave', icon: CalendarDays },
   { to: '/app/me/payslips', key: 'nav.myPayslips', icon: FileText },
   { to: '/app/me/tasks', key: 'nav.myTasks', icon: ClipboardList },
+  { to: '/app/notifications', key: 'notif.title', icon: Bell },
 ]
 
 export default function Layout({ children }: { children: React.ReactNode }) {
@@ -68,7 +69,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!profile) return
-    supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(8).then(({ data }) => setNotifs(data || []))
+    supabase.from('notifications').select('*').or(`profile_id.is.null,profile_id.eq.${profile.id}`).order('created_at', { ascending: false }).limit(12).then(({ data }) => setNotifs(data || []))
   }, [profile])
 
   const base = isSuper ? platformGroups : groups.map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || can(i.perm)) })).filter((g) => g.items.length)
@@ -121,16 +122,19 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className="btn-ghost px-2.5">{theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}</button>
           <div className="relative">
             <button onClick={() => setShowNotifs((s) => !s)} className="btn-ghost relative px-2.5">
-              <Bell size={16} />{unread > 0 && <span className="absolute end-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-rose-500" />}
+              <Bell size={16} />{unread > 0 && <span className="absolute -end-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">{unread}</span>}
             </button>
             {showNotifs && <div className="absolute end-0 mt-2 w-80 card p-2 shadow-lift">
-              <p className="px-2 py-1 text-xs font-bold text-slate-500">{t('notif.title')}</p>
+              <div className="flex items-center justify-between px-2 py-1"><p className="text-xs font-bold text-slate-500">{t('notif.title')}</p>
+                {unread > 0 && <button className="text-[10px] font-bold text-brand-600" onClick={async () => { const ids = notifs.filter((n) => !n.read_at).map((n) => n.id); await supabase.from('notifications').update({ read_at: new Date().toISOString() }).in('id', ids); setNotifs((s2) => s2.map((n) => ({ ...n, read_at: new Date().toISOString() }))) }}>{lang === 'ar' ? 'تعليم الكل كمقروء' : 'Mark all read'}</button>}
+              </div>
               {notifs.length === 0 && <p className="px-2 py-3 text-xs text-slate-400">{t('notif.empty')}</p>}
-              {notifs.map((n) => <div key={n.id} className="rounded-lg px-2 py-2 hover:bg-slate-50 dark:hover:bg-white/5">
+              {notifs.map((n) => <div key={n.id} onClick={async () => { if (!n.read_at) { await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', n.id); setNotifs((s2) => s2.map((x) => (x.id === n.id ? { ...x, read_at: new Date().toISOString() } : x))) } }} className={`cursor-pointer rounded-lg px-2 py-2 hover:bg-slate-50 dark:hover:bg-white/5 ${n.read_at ? '' : 'bg-brand-50/50 dark:bg-white/5'}`}>
                 <p className="text-xs font-semibold">{lang === 'ar' ? n.title_ar || n.title : n.title}</p>
                 <p className="text-[11px] text-slate-500">{n.body}</p>
                 <p className="text-[10px] text-slate-400">{fmtDate(n.created_at, lang)}</p>
               </div>)}
+              <button className="mt-1 w-full rounded-lg px-2 py-1.5 text-center text-[11px] font-bold text-brand-600 hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => { setShowNotifs(false); nav('/app/notifications') }}>{lang === 'ar' ? 'كل الإشعارات' : 'View all notifications'}</button>
             </div>}
           </div>
         </div>
