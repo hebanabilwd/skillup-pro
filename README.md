@@ -45,6 +45,21 @@ There are no public demo logins in this repository. Access is created per compan
 
 Passwords are stored only in the password vault and in Supabase Auth (hashed). Nothing here lists them.
 
+## Backups and restore
+
+The free Supabase plan has no automatic daily backups, so backups are explicit:
+
+- **Manual, from the app:** sign in as the platform owner, open **Platform → Overview**, and press **Download backup now**. It downloads a JSON file with every table that holds business data (companies, departments, employees, profiles, roles, attendance, requests, leave balances, payroll runs and lines, documents, tasks, announcements, audit log). The download is recorded in the audit log.
+- **What it does not include:** file bytes in Storage (`employee-docs`), and the auth users' password hashes. Uploaded documents keep their path in the JSON, so the files can be re-downloaded from Storage separately.
+- **Daily:** to run it on a schedule, a free GitHub Actions workflow on a private runner or a scheduled job on any machine can call the same RPC with a platform-owner session. That part is not set up in this repository.
+
+### Restore
+
+1. Create an empty Supabase project, run the schema SQL, then set the app's `SUPABASE_URL` and key.
+2. Insert rows back in dependency order: `tenants`, `departments`, `roles`, `employees`, `profiles`, then the transactional tables (`attendance`, `requests`, `leave_balances`, `payroll_runs`, `payroll_lines`, `documents`, `tasks`, `announcements`, `audit_logs`).
+3. Auth users cannot be restored from the JSON (passwords are hashed by Supabase). Re-create them, or use the platform's reset-password action to issue a temporary password per admin, and HR can re-issue employee accounts from each employee's **Login account** tab.
+4. Upload document files back to the `employee-docs` bucket at the `storage_path` recorded in the JSON.
+
 ## Project layout
 
 ```

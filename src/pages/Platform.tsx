@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
 import { Card, CardHead, Stat, Spinner, Table, Badge, statusTone, fmtDate, fmtMoney, useToast, Modal, Field, Input, Select, BarChart, Donut, downloadCSV } from '../components/ui'
-import { Building2, Users, Package, Activity, Plus, Power, Download, KeyRound, Pencil, Check, Trash2 } from 'lucide-react'
+import { Building2, Users, Package, Activity, Plus, Power, Download, KeyRound, Pencil, Check, Trash2, DatabaseBackup } from 'lucide-react'
 export default function Platform({ tab }: { tab: string }) {
   const { lang, profile } = useAuth(); const { t } = useI18n(); const toast = useToast()
   const [tenants, setTenants] = useState<any[]>([]); const [plans, setPlans] = useState<any[]>([]); const [counts, setCounts] = useState<Record<string, number>>({}); const [logs, setLogs] = useState<any[]>([]); const [loading, setLoading] = useState(true)
@@ -24,6 +24,19 @@ export default function Platform({ tab }: { tab: string }) {
     await supabase.from('audit_logs').insert({ tenant_id: tn.id, actor_id: profile.id, actor_name: profile.full_name, action: 'user.password_reset', entity: 'profiles', entity_id: a.user_id, detail: `Temporary password issued for ${a.email}; must be changed on next sign-in` })
     setReset({ company: tn.name, email: a.email, password: pw })
     load()
+  }
+  const backup = async () => {
+    const { data, error } = await supabase.rpc('platform_backup')
+    if (error) return toast(error.message, 'err')
+    const json = JSON.stringify(data)
+    const blob = new Blob([json], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url; a.download = `skillup-backup-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
+    const kb = Math.round(json.length / 1024)
+    await supabase.from('audit_logs').insert({ tenant_id: null, actor_id: profile.id, actor_name: profile.full_name, action: 'backup.downloaded', entity: 'platform', detail: `Backup downloaded (${kb} KB)` })
+    toast(lang === 'ar' ? `اتنزلت نسخة احتياطية (${kb} كيلوبايت)` : `Backup downloaded (${kb} KB)`)
   }
   const removeTenant = async (tn: any) => {
     const msg = lang === 'ar' ? `حذف شركة ${tn.name} نهائيًا؟ كل بياناتها هتتشال. الخطوة دي مش بترجع.` : `Delete ${tn.name} permanently? All its data will be removed. This cannot be undone.`
@@ -101,6 +114,7 @@ export default function Platform({ tab }: { tab: string }) {
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="text-xl font-extrabold tracking-tight">{tab === 'overview' ? t('nav.platform') : t('nav.' + tab)}</h1><p className="text-xs text-slate-500">{lang === 'ar' ? 'لوحة مالك المنصة' : 'Platform owner dashboard'} · SkillUp Pro</p></div>
       {tab === 'companies' && <button onClick={() => setOpen(true)} className="btn-primary text-xs"><Plus size={14} />{t('plat.newCompany')}</button>}
+      {tab === 'overview' && <button onClick={backup} className="btn-outline text-xs"><DatabaseBackup size={14} />{lang === 'ar' ? 'نسخة احتياطية الآن' : 'Download backup now'}</button>}
     </div>
 
     {tab === 'overview' && <>
