@@ -7,7 +7,7 @@ import { Clock, UserCheck, UserX, Timer, Download, Plus, CalendarClock, Check, X
 
 export default function Attendance() {
   const { tenant, lang, can, profile } = useAuth(); const { t } = useI18n(); const toast = useToast()
-  const [date, setDate] = useState(today()); const [emps, setEmps] = useState<any[]>([]); const [recs, setRecs] = useState<any[]>([]); const [month, setMonth] = useState<any[]>([]); const [tab, setTab] = useState('daily'); const [loading, setLoading] = useState(true)
+  const [date, setDate] = useState(today()); const [allEmps, setAllEmps] = useState<any[]>([]); const [recs, setRecs] = useState<any[]>([]); const [month, setMonth] = useState<any[]>([]); const [tab, setTab] = useState('daily'); const [loading, setLoading] = useState(true)
   const [shifts, setShifts] = useState<any[]>([]); const [corr, setCorr] = useState<any[]>([]); const [openShift, setOpenShift] = useState(false)
   const [sf, setSf] = useState<any>({ name: '', start_time: '09:00', end_time: '17:00', grace_minutes: 15 })
   const [openCorr, setOpenCorr] = useState(false); const [cf, setCf] = useState<any>({ date: today(), check_in: '09:00', check_out: '17:00', reason: '' })
@@ -21,17 +21,18 @@ export default function Attendance() {
       supabase.from('shifts').select('*').order('start_time'),
       supabase.from('attendance_corrections').select('*, employees(first_name,last_name,code)').order('created_at', { ascending: false }),
     ])
-    setEmps(e.data || []); setRecs(r.data || []); setMonth(m.data || []); setShifts(sh.data || []); setCorr(co.data || []); setLoading(false)
+    setAllEmps(e.data || []); setRecs(r.data || []); setMonth(m.data || []); setShifts(sh.data || []); setCorr(co.data || []); setLoading(false)
   }
   useEffect(() => { load() }, [date])
 
+  const visibleEmps = can('employees.view') ? allEmps : allEmps.filter((e) => e.id === profile.employee_id)
   const summary = useMemo(() => {
     const present = recs.filter((r) => ['present', 'late', 'remote'].includes(r.status)).length
     const late = recs.filter((r) => r.status === 'late').length
-    const absent = emps.length - recs.length + recs.filter((r) => r.status === 'absent').length
+    const absent = visibleEmps.length - recs.length + recs.filter((r) => r.status === 'absent').length
     const ot = Math.round(recs.reduce((a, r) => a + (r.overtime_minutes || 0), 0) / 60)
     return { present, late, absent: Math.max(0, absent), ot }
-  }, [recs, emps])
+  }, [recs, visibleEmps])
 
   const mark = async (empId: string, kind: 'in' | 'out') => {
     const now = new Date().toISOString(); const existing = recs.find((r) => r.employee_id === empId)
@@ -80,6 +81,7 @@ export default function Attendance() {
   }, [month])
 
   if (loading) return <Spinner />
+  const emps = visibleEmps
   const pendingCorr = corr.filter((c) => c.status === 'pending')
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end justify-between gap-3">

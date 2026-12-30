@@ -5,6 +5,15 @@ import { useI18n } from '../lib/i18n'
 import { Card, CardHead, Badge, Spinner, useToast, Modal, Field, Input, Table } from '../components/ui'
 import { Plus, ShieldCheck, Check } from 'lucide-react'
 const ALL = ['dashboard.view', 'employees.view', 'employees.manage', 'attendance.view', 'attendance.manage', 'leave.view', 'leave.approve', 'requests.view', 'requests.approve', 'payroll.view', 'payroll.manage', 'recruitment.view', 'recruitment.manage', 'performance.view', 'training.view', 'tasks.view', 'tasks.manage', 'documents.view', 'documents.manage', 'reports.view', 'announcements.view', 'announcements.manage', 'org.view', 'settings.view', 'settings.manage', 'audit.view']
+
+const levels = [
+  { key: 'super_admin', en: 'Platform owner', ar: 'صاحب المنصة', tone: 'violet', scope: 'All companies, plans, subscriptions, platform analytics. No company records.', scopeAr: 'كل الشركات والخطط والاشتراكات وإحصاءات المنصة. لا يرى سجلات الموظفين.' },
+  { key: 'company_owner', en: 'Company admin', ar: 'أدمن الشركة', tone: 'blue', scope: 'Everything inside one company, assigned by the platform owner.', scopeAr: 'كل شيء داخل شركته، ويعيّنه صاحب المنصة.' },
+  { key: 'executive', en: 'Executive (view only)', ar: 'مدير عام — اطلاع فقط', tone: 'cyan', scope: 'Reads the dashboard, employees, payroll and reports. Cannot edit or approve.', scopeAr: 'يقرأ الداشبورد والموظفين والرواتب والتقارير. لا يعدّل ولا يوافق.' },
+  { key: 'hr', en: 'HR team', ar: 'فريق الموارد البشرية', tone: 'green', scope: 'Adds and edits employees, attendance, leave, payroll, hiring.', scopeAr: 'يضيف ويعدل الموظفين والحضور والإجازات والرواتب والتوظيف.' },
+  { key: 'employee', en: 'Employee', ar: 'موظف', tone: 'slate', scope: 'Own profile, attendance, leave balance, payslips. No edits.', scopeAr: 'ملفه وحضوره ورصيد إجازاته وقسائم راتبه. بدون تعديل.' },
+]
+
 export default function Roles() {
   const { tenant, lang, can, profile } = useAuth(); const { t } = useI18n(); const toast = useToast()
   const [rows, setRows] = useState<any[]>([]); const [loading, setLoading] = useState(true); const [open, setOpen] = useState(false)
@@ -25,7 +34,15 @@ export default function Roles() {
   return <div className="space-y-4">
     <div className="flex items-end justify-between"><div><h1 className="text-xl font-extrabold tracking-tight">{t('nav.roles')}</h1><p className="text-xs text-slate-500">{rows.length} {lang === 'ar' ? 'دور' : 'roles'}</p></div>
       {can('settings.manage') && <button onClick={() => setOpen(true)} className="btn-primary text-xs"><Plus size={14} />{t('roles.custom')}</button>}</div>
-    <Card><Table head={[t('common.name'), t('roles.permissions'), '']}>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      {levels.map((lv, i) => <Card key={lv.key} className="p-3">
+        <div className="flex items-center gap-1.5"><span className="grid h-5 w-5 place-items-center rounded-full bg-slate-900 text-[10px] font-bold text-white">{i + 1}</span>
+          <p className="text-[11px] font-extrabold">{lang === 'ar' ? lv.ar : lv.en}</p></div>
+        <p className="mt-1.5 text-[10px] leading-relaxed text-slate-500">{lang === 'ar' ? lv.scopeAr : lv.scope}</p>
+      </Card>)}
+    </div>
+    <Card>
+      <Table head={[t('common.name'), t('roles.permissions'), '']}>
       {rows.map((r) => <tr key={r.id} className="row-hover align-top">
         <td className="td"><div className="flex items-center gap-2"><ShieldCheck size={15} className="text-brand-600" /><div><p className="font-semibold">{lang === 'ar' ? r.name_ar : r.name_en}</p><p className="text-[11px] text-slate-400">{r.key} {r.is_system && '· system'}</p></div></div></td>
         <td className="td"><div className="flex flex-wrap gap-1">{r.permissions.includes('*') ? <Badge tone="violet">{lang === 'ar' ? 'كل الصلاحيات' : 'All permissions'}</Badge>

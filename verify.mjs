@@ -1,0 +1,16 @@
+import { chromium } from 'playwright-core'
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']})
+const p=await (await b.newContext({viewport:{width:1440,height:900}})).newPage()
+const base='https://hebanabilwd.github.io/skillup-pro/'
+await p.goto(base,{waitUntil:'networkidle'}); await p.evaluate(()=>localStorage.clear()); await p.goto(base,{waitUntil:'networkidle'})
+await p.getByText('Platform owner').click(); await p.waitForTimeout(6000)
+await p.goto(base+'#/platform/companies',{waitUntil:'domcontentloaded'}); await p.waitForTimeout(4000)
+const rows=await p.evaluate(()=>[...document.querySelectorAll('tbody tr')].map(r=>r.innerText.replace(/\n/g,' | ')))
+console.log(rows.join('\n'))
+await p.screenshot({path:'/downloads/skillup-companies-now.png'})
+await p.evaluate(()=>localStorage.clear()); await p.goto(base,{waitUntil:'networkidle'})
+await p.getByText('Company admin (ISG)').click(); await p.waitForTimeout(6000)
+const badge=await p.evaluate(()=>document.body.innerText.slice(0,160).replace(/\n/g,' | '))
+console.log('header:', badge)
+await p.screenshot({path:'/downloads/skillup-dashboard-now.png'})
+await b.close()

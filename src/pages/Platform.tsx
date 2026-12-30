@@ -6,17 +6,19 @@ import { Card, CardHead, Stat, Spinner, Table, Badge, statusTone, fmtDate, fmtMo
 import { Building2, Users, Package, Activity, Plus, Power, Download } from 'lucide-react'
 export default function Platform({ tab }: { tab: string }) {
   const { lang, profile } = useAuth(); const { t } = useI18n(); const toast = useToast()
-  const [tenants, setTenants] = useState<any[]>([]); const [plans, setPlans] = useState<any[]>([]); const [emps, setEmps] = useState<any[]>([]); const [logs, setLogs] = useState<any[]>([]); const [loading, setLoading] = useState(true)
+  const [tenants, setTenants] = useState<any[]>([]); const [plans, setPlans] = useState<any[]>([]); const [counts, setCounts] = useState<Record<string, number>>({}); const [logs, setLogs] = useState<any[]>([]); const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState(false); const [f, setF] = useState<any>({ name: '', code: '', industry: 'Technology', plan_id: '', status: 'trial' })
 
   const load = async () => {
-    const [te, pl, em, lg] = await Promise.all([
+    const [te, pl, hc, lg] = await Promise.all([
       supabase.from('tenants').select('*').order('created_at', { ascending: false }),
       supabase.from('plans').select('*').order('employee_limit'),
-      supabase.from('employees').select('id,tenant_id,status'),
+      supabase.rpc('platform_headcount'),
       supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(100),
     ])
-    setTenants(te.data || []); setPlans(pl.data || []); setEmps(em.data || []); setLogs(lg.data || []); setLoading(false)
+    const map: Record<string, number> = {}
+    ;(hc.data || []).forEach((r: any) => { map[r.tenant_id] = Number(r.employees) })
+    setTenants(te.data || []); setPlans(pl.data || []); setCounts(map); setLogs(lg.data || []); setLoading(false)
   }
   useEffect(() => { load() }, [])
 
@@ -35,7 +37,7 @@ export default function Platform({ tab }: { tab: string }) {
   const active = tenants.filter((x) => x.status === 'active').length
   const colors = ['#2563EB', '#7C3AED', '#06B6D4', '#10B981']
   const byPlan = plans.map((p, i) => ({ label: p.name, value: tenants.filter((x) => x.plan_id === p.id).length, color: colors[i % 4] })).filter((x) => x.value)
-  const headcount = tenants.map((tn) => ({ label: tn.code, value: emps.filter((e) => e.tenant_id === tn.id).length }))
+  const headcount = tenants.map((tn) => ({ label: tn.code, value: counts[tn.id] || 0 }))
 
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -46,7 +48,7 @@ export default function Platform({ tab }: { tab: string }) {
     {tab === 'overview' && <>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label={t('plat.companies')} value={tenants.length} sub={`${active} ${t('common.active')}`} icon={<Building2 size={18} />} />
-        <Stat label={t('plat.totalEmployees')} value={emps.length} icon={<Users size={18} />} tone="cyan" />
+        <Stat label={t('plat.totalEmployees')} value={Object.values(counts).reduce((a, b) => a + b, 0)} icon={<Users size={18} />} tone="cyan" />
         <Stat label={t('plat.mrr')} value={tenants.filter((x) => x.subscription_status === 'active').length} sub={t('common.active')} icon={<Package size={18} />} tone="green" />
         <Stat label={t('nav.plans')} value={plans.length} icon={<Activity size={18} />} tone="amber" />
       </div>
@@ -59,7 +61,7 @@ export default function Platform({ tab }: { tab: string }) {
           <td className="td">{plans.find((p) => p.id === tn.plan_id)?.name || '—'}</td>
           <td className="td"><Badge tone={statusTone(tn.status)}>{t('common.' + tn.status) || tn.status}</Badge></td>
           <td className="td">{fmtDate(tn.subscription_end, lang)}</td>
-          <td className="td font-bold">{emps.filter((e) => e.tenant_id === tn.id).length}</td></tr>)}
+          <td className="td font-bold">{(counts[tn.id] || 0)}</td></tr>)}
       </Table></Card>
     </>}
 
@@ -68,7 +70,7 @@ export default function Platform({ tab }: { tab: string }) {
         <td className="td">{plans.find((p) => p.id === tn.plan_id)?.name || '—'}</td>
         <td className="td"><Badge tone={statusTone(tn.status)}>{t('common.' + tn.status) || tn.status}</Badge></td>
         <td className="td">{fmtDate(tn.subscription_end, lang)}</td>
-        <td className="td">{emps.filter((e) => e.tenant_id === tn.id).length}</td>
+        <td className="td">{(counts[tn.id] || 0)}</td>
         <td className="td text-end"><button onClick={() => toggle(tn)} className={`btn-ghost px-2 py-1 text-[11px] ${tn.status === 'suspended' ? 'text-emerald-600' : 'text-rose-600'}`}><Power size={13} />{tn.status === 'suspended' ? t('plat.activate') : t('plat.suspend')}</button></td></tr>)}
     </Table></Card>}
 

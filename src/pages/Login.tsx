@@ -8,6 +8,7 @@ import { Globe, Lock, Mail, ArrowRight, ShieldCheck, Users, Sparkles } from 'luc
 const demos = [
   { email: 'owner@skillup.pro', en: 'Platform owner', ar: 'مالك المنصة' },
   { email: 'hr@isg-arias.com', en: 'Company admin (ISG)', ar: 'مدير الشركة (ISG)' },
+  { email: 'ceo@isg-arias.com', en: 'Executive — view only', ar: 'مدير عام — اطلاع فقط' },
   { email: 'manager@isg-arias.com', en: 'Department manager', ar: 'مدير إدارة' },
   { email: 'employee@isg-arias.com', en: 'Employee', ar: 'موظف' },
   { email: 'finance@isg-arias.com', en: 'Finance manager', ar: 'مدير مالي' },
