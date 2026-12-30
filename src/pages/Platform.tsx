@@ -10,7 +10,7 @@ export default function Platform({ tab }: { tab: string }) {
   const [tenants, setTenants] = useState<any[]>([]); const [plans, setPlans] = useState<any[]>([]); const [counts, setCounts] = useState<Record<string, number>>({}); const [logs, setLogs] = useState<any[]>([]); const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState(false); const [f, setF] = useState<any>({ name: '', code: '', industry: 'Technology', plan_id: '', status: 'trial' })
   const [admin, setAdmin] = useState<any>({ full_name: '', email: '', password: '' }); const [created, setCreated] = useState<any>(null); const [busy, setBusy] = useState(false)
-  const [admins, setAdmins] = useState<any[]>([]); const [reset, setReset] = useState<any>(null); const [editEmail, setEditEmail] = useState<any>(null)
+  const [admins, setAdmins] = useState<any[]>([]); const [logoFile, setLogoFile] = useState<File | null>(null); const [logoPreview, setLogoPreview] = useState(''); const [logoHeight, setLogoHeight] = useState(46); const [reset, setReset] = useState<any>(null); const [editEmail, setEditEmail] = useState<any>(null)
 
   const adminRow = (tid: string) => admins.filter((a) => a.tenant_id === tid).sort((a, b) => (a.role_name === 'Company Owner' ? -1 : 0) - (b.role_name === 'Company Owner' ? -1 : 0))[0]
   const genPassword = () => { const set = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#%*-_'; const a = new Uint32Array(20); crypto.getRandomValues(a); return 'Tmp' + Array.from(a).map((n) => set[n % set.length]).join('') }
@@ -90,6 +90,17 @@ export default function Platform({ tab }: { tab: string }) {
     setBusy(true)
     const { data: tn, error } = await supabase.from('tenants').insert({ ...f, plan_id: f.plan_id || plans[0]?.id, subscription_start: new Date().toISOString().slice(0, 10), subscription_end: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), settings: {} }).select().single()
     if (error) { setBusy(false); return toast(error.message, 'err') }
+    if (logoFile) {
+      const ext = (logoFile.name.split('.').pop() || 'png').toLowerCase()
+      const path = `${tn.id}/logo-${Date.now()}.${ext}`
+      const { error: lErr } = await supabase.storage.from('branding').upload(path, logoFile, { contentType: logoFile.type || 'image/png', upsert: true })
+      if (!lErr) {
+        const { data: pub } = supabase.storage.from('branding').getPublicUrl(path)
+        await supabase.from('tenants').update({ logo_url: pub.publicUrl, logo_height: logoHeight }).eq('id', tn.id)
+      }
+    } else if (logoHeight !== 46) {
+      await supabase.from('tenants').update({ logo_height: logoHeight }).eq('id', tn.id)
+    }
     // default roles for the new tenant
     await supabase.from('roles').insert(ROLE_SEED.map(([key, en, ar, perms]: any) => ({ tenant_id: tn.id, key, name_en: en, name_ar: ar, permissions: perms, is_system: true })))
     const { data: roleRow } = await supabase.from('roles').select('id').eq('tenant_id', tn.id).eq('key', 'company_owner').maybeSingle()
@@ -101,7 +112,7 @@ export default function Platform({ tab }: { tab: string }) {
     if (pErr) { setBusy(false); return toast(pErr.message, 'err') }
     await supabase.from('audit_logs').insert({ tenant_id: tn.id, actor_id: profile.id, actor_name: profile.full_name, action: 'tenant.created', entity: 'tenants', entity_id: tn.id, detail: `${tn.name} with admin ${admin.email}` })
     setBusy(false); setCreated({ company: tn.name, code: tn.code, email: admin.email.trim(), password: admin.password })
-    setAdmin({ full_name: '', email: '', password: '' }); setF({ name: '', code: '', industry: 'Technology', plan_id: '', status: 'trial' })
+    setAdmin({ full_name: '', email: '', password: '' }); setF({ name: '', code: '', industry: 'Technology', plan_id: '', status: 'trial' }); setLogoFile(null); setLogoPreview(''); setLogoHeight(46)
     load()
   }
   if (loading) return <Spinner />
@@ -217,6 +228,20 @@ export default function Platform({ tab }: { tab: string }) {
         <Field label="Company name"><Input value={f.name} onChange={(e: any) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label="Code"><Input value={f.code} onChange={(e: any) => setF({ ...f, code: e.target.value.toUpperCase() })} placeholder="ACME" /></Field>
         <Field label="Industry"><Input value={f.industry} onChange={(e: any) => setF({ ...f, industry: e.target.value })} /></Field>
+        <Field label={lang === 'ar' ? 'لوجو الشركة (PNG/JPG/SVG)' : 'Company logo (PNG/JPG/SVG)'}>
+          <input type="file" accept="image/png,image/jpeg,image/svg+xml" className="input py-1.5 text-xs" onChange={(e: any) => { const fl = e.target.files?.[0]; if (!fl) return; setLogoFile(fl); const r = new FileReader(); r.onload = () => setLogoPreview(String(r.result)); r.readAsDataURL(fl) }} />
+        </Field>
+        <Field label={lang === 'ar' ? 'حجم اللوجو في التقارير' : 'Logo size on reports'}>
+          <div className="flex items-center gap-3"><input type="range" min={28} max={96} step={2} value={logoHeight} onChange={(e: any) => setLogoHeight(Number(e.target.value))} className="w-full" /><span className="text-xs font-bold text-slate-500">{logoHeight}px</span></div>
+        </Field>
+        <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-white/10">
+          <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">{lang === 'ar' ? 'معاينة على هيدر أبيض' : 'Preview on a white header'}</p>
+          <div className="flex items-center gap-3 rounded-lg px-3 py-2" style={{ background: '#fff', border: '1px solid #E2E8F0' }}>
+            {logoPreview ? <img src={logoPreview} alt="logo" style={{ height: Math.min(logoHeight, 72), maxWidth: 180, objectFit: 'contain' }} />
+              : <div className="grid h-10 w-10 place-items-center rounded-lg bg-slate-100 text-xs font-extrabold text-slate-500">{(f.name || 'CO').slice(0, 2).toUpperCase()}</div>}
+            <div><p className="text-sm font-extrabold text-slate-800">{f.name || (lang === 'ar' ? 'اسم الشركة' : 'Company name')}</p><p className="text-[11px] text-slate-400">{f.code || 'CODE'} · SkillUp Pro</p></div>
+          </div>
+        </div>
         <Field label={t('plat.plan')}><Select value={f.plan_id} onChange={(e: any) => setF({ ...f, plan_id: e.target.value })} options={plans.map((p) => ({ value: p.id, label: p.name }))} /></Field>
         <div className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
           <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">{lang === 'ar' ? 'حساب أدمن الشركة' : 'Company admin account'}</p>

@@ -9,7 +9,7 @@ export type DailyRow = {
 }
 
 export type DailyReportInput = {
-  tenantName: string; tenantNameAr?: string | null; logo?: string | null
+  tenantName: string; tenantNameAr?: string | null; logo?: string | null; logoHeight?: number | null
   primary: string; secondary: string; accent: string
   date: string; lang: 'ar' | 'en'
   scope: 'company' | 'employee'
@@ -42,7 +42,7 @@ export function buildReportNode(d: DailyReportInput): HTMLElement {
   <div style="padding:28px 32px 0 32px">
     <div style="display:flex;align-items:center;justify-content:space-between;background:linear-gradient(120deg,${d.primary},${d.secondary});border-radius:14px;padding:18px 22px;color:#fff">
       <div style="display:flex;align-items:center;gap:14px">
-        ${d.logo ? `<img src="${esc(d.logo)}" style="height:46px;width:46px;border-radius:10px;object-fit:cover;background:#fff" crossorigin="anonymous"/>`
+        ${d.logo ? `<img src="${esc(d.logo)}" style="height:${Math.min(d.logoHeight || 46, 96)}px;max-width:190px;object-fit:contain;background:#fff;border-radius:8px;padding:4px" crossorigin="anonymous"/>`
           : `<div style="height:46px;width:46px;border-radius:10px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px">${esc(initials)}</div>`}
         <div>
           <div style="font-size:18px;font-weight:800;line-height:1.2">${esc(company)}</div>

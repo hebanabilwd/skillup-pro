@@ -7,17 +7,25 @@ import { Palette, Building2, Clock, Save } from 'lucide-react'
 import ChangePassword from '../components/ChangePassword'
 export default function Settings() {
   const { tenant, lang, can, profile, refresh } = useAuth(); const { t } = useI18n(); const toast = useToast()
-  const [f, setF] = useState<any>({ name: '', name_ar: '', primary_color: '#1E3A8A', secondary_color: '#7C3AED', accent_color: '#06B6D4', default_lang: 'en', logo_url: '' })
+  const [f, setF] = useState<any>({ name: '', name_ar: '', primary_color: '#1E3A8A', secondary_color: '#7C3AED', accent_color: '#06B6D4', default_lang: 'en', logo_url: '', logo_height: 46 })
   const [s, setS] = useState<any>({ work_start: '09:00', work_end: '17:00', grace_minutes: 15, overtime_rate: 1.5, insurance_rate: 0.11, tax_rate: 0.10, tax_free_allowance: 2000, annual_leave_days: 21 })
   const [tab, setTab] = useState('branding'); const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false)
-  useEffect(() => { if (!tenant) return; setF({ name: tenant.name, name_ar: tenant.name_ar || '', primary_color: tenant.primary_color, secondary_color: tenant.secondary_color, accent_color: tenant.accent_color, default_lang: tenant.default_lang, logo_url: tenant.logo_url || '' }); setS({ ...s, ...(tenant.settings || {}) }); setLoading(false) }, [tenant])
+  useEffect(() => { if (!tenant) return; setF({ name: tenant.name, name_ar: tenant.name_ar || '', primary_color: tenant.primary_color, secondary_color: tenant.secondary_color, accent_color: tenant.accent_color, default_lang: tenant.default_lang, logo_url: tenant.logo_url || '', logo_height: tenant.logo_height || 46 }); setS({ ...s, ...(tenant.settings || {}) }); setLoading(false) }, [tenant])
   const save = async () => {
     setBusy(true)
-    const { error } = await supabase.from('tenants').update({ ...f, settings: s }).eq('id', tenant.id)
+    const { error } = await supabase.from('tenants').update({ ...f, logo_height: f.logo_height || 46, settings: s }).eq('id', tenant.id)
     await supabase.from('audit_logs').insert({ tenant_id: tenant.id, actor_id: profile.id, actor_name: profile.full_name, action: 'settings.updated', entity: 'tenants', entity_id: tenant.id, detail: 'Branding and policy settings updated' })
     setBusy(false); if (error) return toast(error.message, 'err'); toast(t('common.saved')); refresh()
   }
-  const upload = (file: File) => { const r = new FileReader(); r.onload = () => setF({ ...f, logo_url: String(r.result) }); r.readAsDataURL(file) }
+  const upload = async (file: File) => {
+    const ext = (file.name.split('.').pop() || 'png').toLowerCase()
+    const path = `${tenant.id}/logo-${Date.now()}.${ext}`
+    const { error } = await supabase.storage.from('branding').upload(path, file, { contentType: file.type || 'image/png', upsert: true })
+    if (error) return toast(error.message, 'err')
+    const { data } = supabase.storage.from('branding').getPublicUrl(path)
+    setF((x: any) => ({ ...x, logo_url: data.publicUrl }))
+    toast(lang === 'ar' ? 'اللوجو اترفع — اضغط حفظ' : 'Logo uploaded — press Save')
+  }
   if (loading) return <Spinner />
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-xl font-extrabold tracking-tight">{t('nav.settings')}</h1><p className="text-xs text-slate-500">{tenant?.code} · {tenant?.industry}</p></div>
@@ -33,13 +41,16 @@ export default function Settings() {
           {[['primary_color', t('set.primary')], ['secondary_color', t('set.secondary')], ['accent_color', 'Accent']].map(([k, label]) => <Field key={k} label={label}>
             <div className="flex gap-2"><input type="color" className="h-9 w-12 rounded-lg border border-slate-300" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /><Input value={f[k]} onChange={(e: any) => setF({ ...f, [k]: e.target.value })} /></div></Field>)}
           <Field label={t('set.language')}><Select value={f.default_lang} onChange={(e: any) => setF({ ...f, default_lang: e.target.value })} options={[{ value: 'en', label: 'English' }, { value: 'ar', label: 'العربية' }]} /></Field>
-          <Field label={t('set.logo')}><input type="file" accept="image/*" className="input py-1.5 text-xs" onChange={(e: any) => e.target.files?.[0] && upload(e.target.files[0])} /></Field>
+          <Field label={t('set.logo')}><input type="file" accept="image/png,image/jpeg,image/svg+xml" className="input py-1.5 text-xs" onChange={(e: any) => e.target.files?.[0] && upload(e.target.files[0])} /></Field>
+          <Field label={lang === 'ar' ? 'حجم اللوجو في التقارير' : 'Logo size on reports'}>
+            <div className="flex items-center gap-3"><input type="range" min={28} max={96} step={2} value={f.logo_height || 46} onChange={(e: any) => setF({ ...f, logo_height: Number(e.target.value) })} className="w-full" /><span className="text-xs font-bold text-slate-500">{f.logo_height || 46}px</span></div>
+          </Field>
         </div>
       </Card>
       <Card><CardHead title={lang === 'ar' ? 'معاينة' : 'Preview'} />
         <div className="px-5 pb-5">
           <div className="rounded-xl p-4 text-white" style={{ background: `linear-gradient(135deg, ${f.primary_color}, ${f.secondary_color})` }}>
-            <div className="flex items-center gap-2">{f.logo_url && <img src={f.logo_url} alt="logo" className="h-8 w-8 rounded-lg object-cover" />}<p className="text-sm font-bold">{lang === 'ar' ? f.name_ar || f.name : f.name}</p></div>
+            <div className="flex items-center gap-2">{f.logo_url && <img src={f.logo_url} alt="logo" className="rounded-lg object-contain bg-white p-1" style={{ height: Math.min(f.logo_height || 46, 60), maxWidth: 160 }} />}<p className="text-sm font-bold">{lang === 'ar' ? f.name_ar || f.name : f.name}</p></div>
             <div className="mt-3 h-1.5 w-16 rounded-full" style={{ background: f.accent_color }} />
           </div>
           <p className="mt-3 text-[11px] text-slate-400">{lang === 'ar' ? 'يظهر هذا الشعار واللون في الشريط الجانبي والتقارير.' : 'This logo and colour appear in the sidebar and on reports.'}</p>

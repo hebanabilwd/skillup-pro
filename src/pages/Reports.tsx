@@ -89,7 +89,7 @@ export default function Reports() {
     const rr = reportRows()
     const presentCount = who ? rr.rows.filter((x) => ['Present', 'Late', 'Remote', 'حاضر', 'متأخر', 'عن بعد'].includes(x[3])).length : rr.rows.reduce((a, x) => a + Number(x[3] || 0), 0)
     return {
-      tenantName: tenant?.name || '', tenantNameAr: tenant?.name_ar, logo: tenant?.logo_url || null,
+      tenantName: tenant?.name || '', tenantNameAr: tenant?.name_ar, logo: tenant?.logo_url || null, logoHeight: (tenant as any)?.logo_height || 46,
       primary: tenant?.primary_color || '#1E3A8A', secondary: tenant?.secondary_color || '#7C3AED', accent: tenant?.accent_color || '#06B6D4',
       date: from === to ? fmtDate(from, lang) : `${L('من', 'From')} ${fmtDate(from, lang)} ${L('إلى', 'to')} ${fmtDate(to, lang)}`, lang: lang as 'ar' | 'en', scope: (who ? 'employee' : 'company') as 'employee' | 'company',
       mode: r.mode, head: r.head, rows: r.rows,
