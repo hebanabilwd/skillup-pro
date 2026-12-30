@@ -15,7 +15,7 @@ export default function Reports() {
   const [to, setTo] = useState(iso(now))
   const [dept, setDept] = useState('')
   const [tab, setTab] = useState('attendance'); const [loading, setLoading] = useState(true)
-  const [day, setDay] = useState(iso(new Date())); const [who, setWho] = useState(''); const [busy, setBusy] = useState(false)
+  const [day, setDay] = useState(iso(new Date())); const [who, setWho] = useState(''); const [busy, setBusy] = useState(false); const [pdfInfo, setPdfInfo] = useState('')
   const [tasks, setTasks] = useState<any[]>([])
   const [emps, setEmps] = useState<any[]>([]); const [att, setAtt] = useState<any[]>([]); const [reqs, setReqs] = useState<any[]>([])
   const [lines, setLines] = useState<any[]>([]); const [deps, setDeps] = useState<any[]>([])
