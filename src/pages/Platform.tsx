@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
 import { Card, CardHead, Stat, Spinner, Table, Badge, statusTone, fmtDate, fmtMoney, useToast, Modal, Field, Input, Select, BarChart, Donut, downloadCSV } from '../components/ui'
-import { Building2, Users, Package, Activity, Plus, Power, Download, KeyRound, Pencil, Check } from 'lucide-react'
+import { Building2, Users, Package, Activity, Plus, Power, Download, KeyRound, Pencil, Check, Trash2 } from 'lucide-react'
 export default function Platform({ tab }: { tab: string }) {
   const { lang, profile } = useAuth(); const { t } = useI18n(); const toast = useToast()
   const [tenants, setTenants] = useState<any[]>([]); const [plans, setPlans] = useState<any[]>([]); const [counts, setCounts] = useState<Record<string, number>>({}); const [logs, setLogs] = useState<any[]>([]); const [loading, setLoading] = useState(true)
@@ -24,6 +24,15 @@ export default function Platform({ tab }: { tab: string }) {
     await supabase.from('audit_logs').insert({ tenant_id: tn.id, actor_id: profile.id, actor_name: profile.full_name, action: 'user.password_reset', entity: 'profiles', entity_id: a.user_id, detail: `Temporary password issued for ${a.email}; must be changed on next sign-in` })
     setReset({ company: tn.name, email: a.email, password: pw })
     load()
+  }
+  const removeTenant = async (tn: any) => {
+    const msg = lang === 'ar' ? `حذف شركة ${tn.name} نهائيًا؟ كل بياناتها هتتشال. الخطوة دي مش بترجع.` : `Delete ${tn.name} permanently? All its data will be removed. This cannot be undone.`
+    if (!window.confirm(msg)) return
+    const { data, error } = await supabase.rpc('platform_delete_tenant', { p_tenant: tn.id })
+    if (error) return toast(error.message, 'err')
+    if (!data) return toast(lang === 'ar' ? 'الشركة مش موجودة' : 'Company not found', 'err')
+    await supabase.from('audit_logs').insert({ tenant_id: null, actor_id: profile.id, actor_name: profile.full_name, action: 'tenant.deleted', entity: 'tenants', entity_id: tn.id, detail: `Deleted company ${tn.name} (${tn.code})` })
+    toast(lang === 'ar' ? 'اتمسحت' : 'Deleted'); load()
   }
   const saveEmail = async (tn: any) => {
     const next = String(editEmail?.email || '').trim()
@@ -132,7 +141,8 @@ export default function Platform({ tab }: { tab: string }) {
         <td className="td"><Badge tone={statusTone(tn.status)}>{t('common.' + tn.status) || tn.status}</Badge></td>
         <td className="td">{fmtDate(tn.subscription_end, lang)}</td>
         <td className="td">{(counts[tn.id] || 0)}</td>
-        <td className="td text-end"><button onClick={() => toggle(tn)} className={`btn-ghost px-2 py-1 text-[11px] ${tn.status === 'suspended' ? 'text-emerald-600' : 'text-rose-600'}`}><Power size={13} />{tn.status === 'suspended' ? t('plat.activate') : t('plat.suspend')}</button></td></tr>)}
+        <td className="td text-end"><div className="flex items-center justify-end gap-1"><button onClick={() => toggle(tn)} className={`btn-ghost px-2 py-1 text-[11px] ${tn.status === 'suspended' ? 'text-emerald-600' : 'text-rose-600'}`}><Power size={13} />{tn.status === 'suspended' ? t('plat.activate') : t('plat.suspend')}</button>
+          <button onClick={() => removeTenant(tn)} title={lang === 'ar' ? 'حذف الشركة' : 'Delete company'} className="btn-ghost px-2 py-1 text-[11px] text-rose-600"><Trash2 size={13} /></button></div></td></tr>)}
     </Table></Card>}
 
     {tab === 'plans' && <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
