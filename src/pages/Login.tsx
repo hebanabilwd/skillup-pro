@@ -5,15 +5,6 @@ import { useI18n } from '../lib/i18n'
 import logo from '../assets/logo.jpg'
 import { Globe, Lock, Mail, ArrowRight, ShieldCheck, Users, Sparkles } from 'lucide-react'
 
-const demos = [
-  { email: 'owner@skillup.pro', en: 'Platform owner', ar: 'مالك المنصة' },
-  { email: 'hr@isg-arias.com', en: 'Company admin (ISG)', ar: 'مدير الشركة (ISG)' },
-  { email: 'ceo@isg-arias.com', en: 'Executive — view only', ar: 'مدير عام — اطلاع فقط' },
-  { email: 'manager@isg-arias.com', en: 'Department manager', ar: 'مدير إدارة' },
-  { email: 'employee@isg-arias.com', en: 'Employee', ar: 'موظف' },
-  { email: 'finance@isg-arias.com', en: 'Finance manager', ar: 'مدير مالي' },
-]
-
 export default function Login() {
   const { signIn, lang, setLang } = useAuth()
   const { t, dir } = useI18n()
@@ -23,12 +14,10 @@ export default function Login() {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const submit = async (e?: React.FormEvent, e2?: string) => {
+  const submit = async (e?: React.FormEvent) => {
     e?.preventDefault()
     setBusy(true); setErr('')
-    const mail = e2 || email
-    const pass = e2 ? 'SkillUp2026!' : password
-    const error = await signIn(mail, pass)
+    const error = await signIn(email, password)
     setBusy(false)
     if (error) { setErr(t('auth.error')); return }
     nav('/app', { replace: true })
@@ -92,14 +81,6 @@ export default function Login() {
         </form>
         <div className="mt-5">
           <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">{t('auth.demo')}</p>
-          <div className="space-y-1.5">
-            {demos.map((d) => <button key={d.email} onClick={() => submit(undefined, d.email)} disabled={busy}
-              className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-start text-xs transition hover:border-brand-500 hover:shadow-sm dark:border-white/10 dark:bg-navy-800">
-              <span className="font-semibold text-slate-700 dark:text-slate-200">{lang === 'ar' ? d.ar : d.en}</span>
-              <span className="text-[10px] text-slate-400">{d.email}</span>
-            </button>)}
-          </div>
-          <p className="mt-2 text-[10px] text-slate-400">{lang === 'ar' ? 'كلمة المرور لكل الحسابات: SkillUp2026!' : 'Password for every demo account: SkillUp2026!'}</p>
         </div>
       </div>
     </div>

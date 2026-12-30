@@ -35,18 +35,15 @@ The site is a static build (Vite), so it deploys anywhere:
 - **GitHub Pages** (what the demo uses): `npm run build`, then publish `dist/` to the `gh-pages` branch. Routing is hash-based, so no server rewrites are needed.
 - **Netlify / Vercel / Cloudflare Pages:** build command `npm run build`, publish directory `dist`. If you deploy at a domain root, set `base: '/'` in `vite.config.ts`.
 
-## Demo accounts
+## Accounts
 
-All use the password `SkillUp2026!`
+There are no public demo logins in this repository. Access is created per company:
 
-| Email | Role |
-| --- | --- |
-| owner@skillup.pro | Platform owner (Super Admin) |
-| hr@isg-arias.com | Company owner / HR director at ISG \| ARIAS EGYPT |
-| manager@isg-arias.com | Department manager (approvals, team) |
-| employee@isg-arias.com | Employee self-service |
-| finance@isg-arias.com | Finance manager (payroll) |
-| admin@nilepharma.com | Company admin of a second tenant (isolation check) |
+- **Platform owner** — one account, created manually in Supabase Auth and linked to the `platform` profile with `is_super_admin = true`. It sees company-level counts only, never employee rows.
+- **Company accounts** — when the platform owner creates a company from `/platform/companies`, the same screen creates that company's admin sign-in (name, email, password) and shows the credentials once.
+- **Employees** — imported employees get a placeholder address `emp<code>@isg-arias.local` until HR replaces it with a real address. A placeholder address cannot sign in.
+
+Passwords are stored only in the password vault and in Supabase Auth (hashed). Nothing here lists them.
 
 ## Project layout
 
