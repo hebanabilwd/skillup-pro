@@ -6,6 +6,7 @@ const dict: Record<string, [string, string]> = {
   'nav.dashboard': ['Dashboard', 'لوحة التحكم'],
   'nav.employees': ['Employees', 'الموظفون'],
   'nav.attendance': ['Attendance', 'الحضور والانصراف'],
+  'nav.missions': ['Field missions', 'المأموريات'],
   'nav.leave': ['Leave', 'الإجازات'],
   'nav.requests': ['Requests', 'الطلبات'],
   'nav.onboarding': ['Onboarding', 'التعيين والإنهاء'],

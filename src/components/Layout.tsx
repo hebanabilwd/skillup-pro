@@ -9,6 +9,7 @@ import {
   LayoutDashboard, Users, Clock, CalendarDays, Inbox, Wallet, UserPlus, Target, GraduationCap,
   CheckSquare, FolderOpen, BarChart3, Megaphone, Network, ShieldCheck, ScrollText, Settings, ClipboardCheck,
   Building2, Package, PieChart, Bell, LogOut, Menu, X, Globe, Moon, Sun, User, FileText, ClipboardList,
+  MapPin,
 } from 'lucide-react'
 
 type Item = { to: string; key: string; icon: any; perm?: string }
@@ -20,6 +21,7 @@ const groups: { label?: string; items: Item[] }[] = [
     { to: '/app/attendance', key: 'nav.attendance', icon: Clock, perm: 'attendance.view' },
     { to: '/app/leave', key: 'nav.leave', icon: CalendarDays, perm: 'leave.view' },
     { to: '/app/requests', key: 'nav.requests', icon: Inbox, perm: 'requests.view' },
+    { to: '/app/missions', key: 'nav.missions', icon: MapPin, perm: 'attendance.view' },
     { to: '/app/payroll', key: 'nav.payroll', icon: Wallet, perm: 'payroll.view' },
   ] },
   { items: [

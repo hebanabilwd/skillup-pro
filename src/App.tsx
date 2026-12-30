@@ -18,6 +18,7 @@ import Tasks from './pages/Tasks'
 import Documents from './pages/Documents'
 import Announcements from './pages/Announcements'
 import Notifications from './pages/Notifications'
+import Missions from './pages/Missions'
 import ChangePassword from './components/ChangePassword'
 import Reports from './pages/Reports'
 import Settings from './pages/Settings'
@@ -63,6 +64,7 @@ export default function App() {
       <Route path="/app/documents" element={<Protected><Documents /></Protected>} />
       <Route path="/app/announcements" element={<Protected><Announcements /></Protected>} />
       <Route path="/app/notifications" element={<Protected><Notifications /></Protected>} />
+      <Route path="/app/missions" element={<Protected><Missions /></Protected>} />
       <Route path="/app/reports" element={<Protected><Reports /></Protected>} />
       <Route path="/app/org" element={<Protected><Org /></Protected>} />
       <Route path="/app/roles" element={<Protected><Roles /></Protected>} />
