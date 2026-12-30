@@ -79,9 +79,6 @@ export default function Login() {
           </div>
           <button className="btn-primary w-full" disabled={busy}>{busy ? t('common.loading') : t('auth.signin')}<ArrowRight size={15} className="rtl:rotate-180" /></button>
         </form>
-        <div className="mt-5">
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">{t('auth.demo')}</p>
-        </div>
       </div>
     </div>
   </div>
