@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth'
 import { useI18n, pick } from '../lib/i18n'
 import { Card, CardHead, Spinner, Table, fmtDate, fmtMoney, downloadCSV, Tabs, Stat, BarChart } from '../components/ui'
 import { Download, Printer, FileSpreadsheet, FileText as FileIcon } from 'lucide-react'
-import { downloadPdf, downloadXlsx, buildReportNode } from '../lib/dailyReport'
+import { downloadPdf, downloadXlsx, buildReportNode, openPdf } from '../lib/dailyReport'
 
 const iso = (d: Date) => d.toISOString().slice(0, 10)
 
@@ -130,6 +130,7 @@ export default function Reports() {
         <button onClick={() => { setFrom(iso(new Date())); setTo(iso(new Date())) }} className="btn-ghost text-[11px]">{L('يوم واحد', 'One day')}</button>
         <button onClick={() => { const n = new Date(); setFrom(iso(new Date(n.getFullYear(), n.getMonth(), 1))); setTo(iso(n)) }} className="btn-ghost text-[11px]">{L('هذا الشهر', 'This month')}</button>
         <button onClick={doPdf} disabled={busy} className="btn-primary text-xs"><FileIcon size={14} />{busy ? L('جاري التحضير...', 'Preparing...') : 'PDF'}</button>
+        <button onClick={() => { setBusy(true); openPdf(dailyInput()).finally(() => setBusy(false)) }} disabled={busy} className="btn-outline text-xs"><FileIcon size={14} />{L('معاينة PDF', 'Preview PDF')}</button>
         <button onClick={doXlsx} className="btn-outline text-xs"><FileSpreadsheet size={14} />Excel (.xlsx)</button>
         {pdfInfo && <span className="rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/10">{pdfInfo}</span>}
       </div>

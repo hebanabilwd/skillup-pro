@@ -80,7 +80,7 @@ export function buildReportNode(d: DailyReportInput): HTMLElement {
   return el
 }
 
-export async function downloadPdf(d: DailyReportInput): Promise<number> {
+export async function buildPdf(d: DailyReportInput): Promise<{ pdf: jsPDF; pages: number }> {
   const node = buildReportNode(d)
   const holder = document.createElement('div')
   holder.style.cssText = 'position:fixed;left:-10000px;top:0;background:#fff;z-index:-1'
@@ -116,10 +116,20 @@ export async function downloadPdf(d: DailyReportInput): Promise<number> {
       }
     }
     const pages = pdf.getNumberOfPages()
-    pdf.save(`skillup-${d.scope}-${d.mode || 'daily'}-${d.date}.pdf`)
-    return pages
+    return { pdf, pages }
   } finally { holder.remove() }
-  return 1
+}
+
+export async function downloadPdf(d: DailyReportInput): Promise<number> {
+  const { pdf, pages } = await buildPdf(d)
+  pdf.save(`skillup-${d.scope}-${d.mode || 'daily'}-${d.date}.pdf`)
+  return pages
+}
+
+export async function openPdf(d: DailyReportInput) {
+  const { pdf } = await buildPdf(d)
+  const url = pdf.output('bloburl')
+  window.open(String(url), '_blank')
 }
 
 export function downloadXlsx(d: DailyReportInput) {
