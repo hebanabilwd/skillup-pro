@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
 import { Card, CardHead, Field, Input, Select, useToast, Spinner, Tabs, Badge } from '../components/ui'
 import { Palette, Building2, Clock, Save } from 'lucide-react'
+import ChangePassword from '../components/ChangePassword'
 export default function Settings() {
   const { tenant, lang, can, profile, refresh } = useAuth(); const { t } = useI18n(); const toast = useToast()
   const [f, setF] = useState<any>({ name: '', name_ar: '', primary_color: '#1E3A8A', secondary_color: '#7C3AED', accent_color: '#06B6D4', default_lang: 'en', logo_url: '' })
@@ -20,7 +21,9 @@ export default function Settings() {
   if (loading) return <Spinner />
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-xl font-extrabold tracking-tight">{t('nav.settings')}</h1><p className="text-xs text-slate-500">{tenant?.code} · {tenant?.industry}</p></div>
-      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'branding', label: t('set.branding') }, { key: 'policies', label: t('set.policies') }, { key: 'subscription', label: t('plat.plan') }]} /></div>
+      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'branding', label: t('set.branding') }, { key: 'policies', label: t('set.policies') }, { key: 'subscription', label: t('plat.plan') }, { key: 'security', label: lang === 'ar' ? 'الأمان' : 'Security' }]} /></div>
+
+    {tab === 'security' && <div className="grid gap-4 lg:grid-cols-2"><ChangePassword /></div>}
 
     {tab === 'branding' && <div className="grid gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-2"><CardHead title={t('set.branding')} sub={lang === 'ar' ? 'تظهر الهوية داخل مساحة الشركة فقط' : 'Applies only inside this company workspace'} />

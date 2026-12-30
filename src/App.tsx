@@ -18,6 +18,7 @@ import Tasks from './pages/Tasks'
 import Documents from './pages/Documents'
 import Announcements from './pages/Announcements'
 import Notifications from './pages/Notifications'
+import ChangePassword from './components/ChangePassword'
 import Reports from './pages/Reports'
 import Settings from './pages/Settings'
 import Roles from './pages/Roles'
@@ -35,6 +36,7 @@ function Protected({ children }: { children: React.ReactNode }) {
   if (loading) return <div className="grid min-h-full place-items-center"><Spinner /></div>
   if (!session) return <Navigate to="/" replace state={{ from: loc.pathname }} />
   if (!profile) return <div className="grid min-h-full place-items-center p-6 text-center text-sm text-slate-500">This account has no workspace profile yet.</div>
+  if ((profile as any).must_change_password) return <ChangePassword forced />
   if (isSuper && loc.pathname.startsWith('/app')) return <Navigate to="/platform" replace />
   if (!isSuper && loc.pathname.startsWith('/platform')) return <Navigate to="/app" replace />
   return <Layout>{children}</Layout>

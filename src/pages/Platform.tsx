@@ -4,23 +4,46 @@ import { createClient } from '@supabase/supabase-js'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
 import { Card, CardHead, Stat, Spinner, Table, Badge, statusTone, fmtDate, fmtMoney, useToast, Modal, Field, Input, Select, BarChart, Donut, downloadCSV } from '../components/ui'
-import { Building2, Users, Package, Activity, Plus, Power, Download } from 'lucide-react'
+import { Building2, Users, Package, Activity, Plus, Power, Download, KeyRound, Pencil, Check } from 'lucide-react'
 export default function Platform({ tab }: { tab: string }) {
   const { lang, profile } = useAuth(); const { t } = useI18n(); const toast = useToast()
   const [tenants, setTenants] = useState<any[]>([]); const [plans, setPlans] = useState<any[]>([]); const [counts, setCounts] = useState<Record<string, number>>({}); const [logs, setLogs] = useState<any[]>([]); const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState(false); const [f, setF] = useState<any>({ name: '', code: '', industry: 'Technology', plan_id: '', status: 'trial' })
   const [admin, setAdmin] = useState<any>({ full_name: '', email: '', password: '' }); const [created, setCreated] = useState<any>(null); const [busy, setBusy] = useState(false)
+  const [admins, setAdmins] = useState<any[]>([]); const [reset, setReset] = useState<any>(null); const [editEmail, setEditEmail] = useState<any>(null)
 
+  const adminRow = (tid: string) => admins.find((a) => a.tenant_id === tid)
+  const genPassword = () => { const set = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#%*-_'; const a = new Uint32Array(20); crypto.getRandomValues(a); return 'Tmp' + Array.from(a).map((n) => set[n % set.length]).join('') }
+  const doReset = async (tn: any) => {
+    const a = adminRow(tn.id)
+    if (!a?.email) return toast(lang === 'ar' ? 'مفيش حساب أدمن للشركة دي' : 'No admin account for this company', 'err')
+    const pw = genPassword()
+    const { data, error } = await supabase.rpc('platform_reset_password', { p_email: a.email, p_password: pw })
+    if (error) return toast(error.message, 'err')
+    if (!data) return toast(lang === 'ar' ? 'الحساب مش موجود في Auth' : 'Account not found in Auth', 'err')
+    await supabase.from('audit_logs').insert({ tenant_id: tn.id, actor_id: profile.id, actor_name: profile.full_name, action: 'user.password_reset', entity: 'profiles', entity_id: a.user_id, detail: `Temporary password issued for ${a.email}; must be changed on next sign-in` })
+    setReset({ company: tn.name, email: a.email, password: pw })
+    load()
+  }
+  const saveEmail = async (tn: any) => {
+    const next = String(editEmail?.email || '').trim()
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(next)) return toast(lang === 'ar' ? 'إيميل غير صالح' : 'Invalid email', 'err')
+    const { data, error } = await supabase.rpc('platform_set_admin_email', { p_tenant: tn.id, p_email: next })
+    if (error || !data) return toast(error?.message || 'No admin account', 'err')
+    await supabase.from('audit_logs').insert({ tenant_id: tn.id, actor_id: profile.id, actor_name: profile.full_name, action: 'user.email_changed', entity: 'profiles', detail: `Admin email changed to ${next}` })
+    setEditEmail(null); toast(t('common.saved')); load()
+  }
   const load = async () => {
-    const [te, pl, hc, lg] = await Promise.all([
+    const [te, pl, hc, ad, lg] = await Promise.all([
       supabase.from('tenants').select('*').order('created_at', { ascending: false }),
       supabase.from('plans').select('*').order('employee_limit'),
       supabase.rpc('platform_headcount'),
+      supabase.rpc('platform_admins'),
       supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(100),
     ])
     const map: Record<string, number> = {}
     ;(hc.data || []).forEach((r: any) => { map[r.tenant_id] = Number(r.employees) })
-    setTenants(te.data || []); setPlans(pl.data || []); setCounts(map); setLogs(lg.data || []); setLoading(false)
+    setTenants(te.data || []); setAdmins((ad as any)?.data || []); setPlans(pl.data || []); setCounts(map); setLogs(lg.data || []); setLoading(false)
   }
   useEffect(() => { load() }, [])
 
@@ -84,15 +107,27 @@ export default function Platform({ tab }: { tab: string }) {
       </div>
       <Card><CardHead title={t('plat.companies')} /><Table head={[t('common.name'), t('plat.plan'), t('common.status'), t('plat.expiry'), t('plat.totalEmployees')]}>
         {tenants.map((tn) => <tr key={tn.id} className="row-hover"><td className="td font-semibold">{tn.name}<p className="text-[11px] text-slate-400">{tn.code} · {tn.industry}</p></td>
-          <td className="td">{plans.find((p) => p.id === tn.plan_id)?.name || '—'}</td>
+          <td className="td">{editEmail?.tenant === tn.id
+          ? <div className="flex items-center gap-1"><input className="input h-7 w-44 px-2 text-[11px]" value={editEmail.email} onChange={(e) => setEditEmail({ ...editEmail, email: e.target.value })} /><button onClick={() => saveEmail(tn)} className="btn-primary px-2 py-1 text-[10px]"><Check size={12} /></button></div>
+          : <div className="flex items-center gap-1.5"><span className="font-mono text-[11px]">{adminRow(tn.id)?.email || '—'}</span>
+            {adminRow(tn.id)?.email && <><button title={lang === 'ar' ? 'تعديل' : 'Edit'} onClick={() => setEditEmail({ tenant: tn.id, email: adminRow(tn.id).email })} className="btn-ghost p-1"><Pencil size={12} /></button>
+            <button title={lang === 'ar' ? 'إعادة تعيين الباسورد' : 'Reset password'} onClick={() => doReset(tn)} className="btn-ghost px-1.5 py-1 text-[10px] font-bold text-brand-600"><KeyRound size={12} /></button></>}
+          </div>}</td>
+        <td className="td">{plans.find((p) => p.id === tn.plan_id)?.name || '—'}</td>
           <td className="td"><Badge tone={statusTone(tn.status)}>{t('common.' + tn.status) || tn.status}</Badge></td>
           <td className="td">{fmtDate(tn.subscription_end, lang)}</td>
           <td className="td font-bold">{(counts[tn.id] || 0)}</td></tr>)}
       </Table></Card>
     </>}
 
-    {tab === 'companies' && <Card><Table head={[t('common.name'), t('plat.plan'), t('common.status'), t('plat.expiry'), t('plat.totalEmployees'), '']}>
+    {tab === 'companies' && <Card><Table head={[t('common.name'), lang === 'ar' ? 'إيميل الأدمن' : 'Admin email', t('plat.plan'), t('common.status'), t('plat.expiry'), t('plat.totalEmployees'), '']}>
       {tenants.map((tn) => <tr key={tn.id} className="row-hover"><td className="td"><p className="font-semibold">{tn.name}</p><p className="text-[11px] text-slate-400">{tn.code} · {tn.industry}</p></td>
+        <td className="td">{editEmail?.tenant === tn.id
+          ? <div className="flex items-center gap-1"><input className="input h-7 w-44 px-2 text-[11px]" value={editEmail.email} onChange={(e) => setEditEmail({ ...editEmail, email: e.target.value })} /><button onClick={() => saveEmail(tn)} className="btn-primary px-2 py-1 text-[10px]"><Check size={12} /></button></div>
+          : <div className="flex items-center gap-1.5"><span className="font-mono text-[11px]">{adminRow(tn.id)?.email || '—'}</span>
+            {adminRow(tn.id)?.email && <><button title={lang === 'ar' ? 'تعديل' : 'Edit'} onClick={() => setEditEmail({ tenant: tn.id, email: adminRow(tn.id).email })} className="btn-ghost p-1"><Pencil size={12} /></button>
+            <button title={lang === 'ar' ? 'إعادة تعيين الباسورد' : 'Reset password'} onClick={() => doReset(tn)} className="btn-ghost px-1.5 py-1 text-[10px] font-bold text-brand-600"><KeyRound size={12} /></button></>}
+          </div>}</td>
         <td className="td">{plans.find((p) => p.id === tn.plan_id)?.name || '—'}</td>
         <td className="td"><Badge tone={statusTone(tn.status)}>{t('common.' + tn.status) || tn.status}</Badge></td>
         <td className="td">{fmtDate(tn.subscription_end, lang)}</td>
@@ -123,6 +158,21 @@ export default function Platform({ tab }: { tab: string }) {
           <td className="td">{tenants.find((x) => x.id === l.tenant_id)?.name || '—'}</td><td className="td font-semibold">{l.actor_name}</td>
           <td className="td"><Badge tone="blue">{l.action}</Badge></td><td className="td text-slate-500">{l.detail}</td></tr>)}
       </Table></Card>}
+
+    {reset && <div className="fixed inset-0 z-50 grid place-items-center bg-navy-900/60 p-4">
+      <div className="card w-full max-w-md p-5">
+        <p className="text-sm font-extrabold">{lang === 'ar' ? 'باسورد مؤقت جديد' : 'New temporary password'}</p>
+        <p className="mt-1 text-[11px] text-slate-500">{lang === 'ar' ? 'هيظهر مرة واحدة بس. انسخه وابعته للأدمن دلوقت.' : 'Shown once only. Copy it now and send it to the admin.'}</p>
+        <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3 text-sm dark:bg-white/5">
+          <div className="flex justify-between"><span className="text-slate-500">{lang === 'ar' ? 'الشركة' : 'Company'}</span><span className="font-bold">{reset.company}</span></div>
+          <div className="flex justify-between"><span className="text-slate-500">{lang === 'ar' ? 'البريد' : 'Email'}</span><span className="font-mono text-xs font-bold">{reset.email}</span></div>
+          <div className="flex justify-between"><span className="text-slate-500">{lang === 'ar' ? 'الباسورد المؤقت' : 'Temporary password'}</span><span className="font-mono text-xs font-bold">{reset.password}</span></div>
+        </div>
+        <p className="mt-2 text-[11px] text-amber-600">{lang === 'ar' ? 'مش هيتخزن مقروء في الداتابيز، والأدمن هيُطلب منه يغيّره أول دخول.' : 'Not stored in plain text. The admin is forced to change it on the next sign-in.'}</p>
+        <div className="mt-3 flex justify-end gap-2"><button className="btn-outline text-xs" onClick={() => { navigator.clipboard?.writeText(`Email: ${reset.email}\nTemporary password: ${reset.password}\nLogin: https://hebanabilwd.github.io/skillup-pro/`); toast('Copied') }}>{lang === 'ar' ? 'نسخ' : 'Copy'}</button>
+          <button className="btn-primary text-xs" onClick={() => setReset(null)}>{t('common.close')}</button></div>
+      </div>
+    </div>}
 
     {created && <div className="fixed inset-0 z-50 grid place-items-center bg-navy-900/60 p-4">
       <div className="card w-full max-w-md p-5">
