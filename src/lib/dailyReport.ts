@@ -129,7 +129,9 @@ export async function downloadPdf(d: DailyReportInput): Promise<number> {
 export async function openPdf(d: DailyReportInput) {
   const { pdf } = await buildPdf(d)
   const url = pdf.output('bloburl')
-  window.open(String(url), '_blank')
+  const a = document.createElement('a')
+  a.href = String(url); a.target = '_blank'; a.rel = 'noopener'
+  document.body.appendChild(a); a.click(); a.remove()
 }
 
 export function downloadXlsx(d: DailyReportInput) {
