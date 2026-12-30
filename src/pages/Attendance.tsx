@@ -2,21 +2,26 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
-import { Card, CardHead, Badge, statusTone, Spinner, Table, fmtDate, fmtTime, today, Tabs, useToast, Stat, downloadCSV, Input } from '../components/ui'
-import { Clock, UserCheck, UserX, Timer, Download } from 'lucide-react'
+import { Card, CardHead, Badge, statusTone, Spinner, Table, fmtDate, fmtTime, today, Tabs, useToast, Stat, downloadCSV, Input, Modal, Field, Select } from '../components/ui'
+import { Clock, UserCheck, UserX, Timer, Download, Plus, CalendarClock, Check, X } from 'lucide-react'
 
 export default function Attendance() {
   const { tenant, lang, can, profile } = useAuth(); const { t } = useI18n(); const toast = useToast()
   const [date, setDate] = useState(today()); const [emps, setEmps] = useState<any[]>([]); const [recs, setRecs] = useState<any[]>([]); const [month, setMonth] = useState<any[]>([]); const [tab, setTab] = useState('daily'); const [loading, setLoading] = useState(true)
+  const [shifts, setShifts] = useState<any[]>([]); const [corr, setCorr] = useState<any[]>([]); const [openShift, setOpenShift] = useState(false)
+  const [sf, setSf] = useState<any>({ name: '', start_time: '09:00', end_time: '17:00', grace_minutes: 15 })
+  const [openCorr, setOpenCorr] = useState(false); const [cf, setCf] = useState<any>({ date: today(), check_in: '09:00', check_out: '17:00', reason: '' })
 
   const load = async () => {
     const from = new Date(); from.setDate(from.getDate() - 30)
-    const [e, r, m] = await Promise.all([
-      supabase.from('employees').select('id,code,first_name,last_name,first_name_ar,last_name_ar,status,department_id,departments(name_en,name_ar)').neq('status', 'archived'),
+    const [e, r, m, sh, co] = await Promise.all([
+      supabase.from('employees').select('id,code,first_name,last_name,first_name_ar,last_name_ar,status,department_id,shift_id,departments(name_en,name_ar)').neq('status', 'archived'),
       supabase.from('attendance').select('*').eq('date', date),
       supabase.from('attendance').select('employee_id,status,worked_minutes,late_minutes,overtime_minutes').gte('date', from.toISOString().slice(0, 10)),
+      supabase.from('shifts').select('*').order('start_time'),
+      supabase.from('attendance_corrections').select('*, employees(first_name,last_name,code)').order('created_at', { ascending: false }),
     ])
-    setEmps(e.data || []); setRecs(r.data || []); setMonth(m.data || []); setLoading(false)
+    setEmps(e.data || []); setRecs(r.data || []); setMonth(m.data || []); setShifts(sh.data || []); setCorr(co.data || []); setLoading(false)
   }
   useEffect(() => { load() }, [date])
 
@@ -29,8 +34,7 @@ export default function Attendance() {
   }, [recs, emps])
 
   const mark = async (empId: string, kind: 'in' | 'out') => {
-    const now = new Date().toISOString()
-    const existing = recs.find((r) => r.employee_id === empId)
+    const now = new Date().toISOString(); const existing = recs.find((r) => r.employee_id === empId)
     if (!existing) {
       const { error } = await supabase.from('attendance').insert({ tenant_id: tenant.id, employee_id: empId, date, check_in: now, status: 'present', source: 'manual' })
       if (error) return toast(error.message, 'err')
@@ -46,6 +50,28 @@ export default function Attendance() {
     else await supabase.from('attendance').insert({ tenant_id: tenant.id, employee_id: empId, date, status, source: 'manual' })
     load()
   }
+  const addShift = async () => {
+    const { error } = await supabase.from('shifts').insert({ ...sf, tenant_id: tenant.id, grace_minutes: Number(sf.grace_minutes) })
+    if (error) return toast(error.message, 'err'); setOpenShift(false); toast(t('common.saved')); load()
+  }
+  const assign = async (empId: string, shiftId: string) => { await supabase.from('employees').update({ shift_id: shiftId || null }).eq('id', empId); load() }
+  const requestCorr = async () => {
+    const empId = profile.employee_id || emps[0]?.id
+    const d = cf.date
+    await supabase.from('attendance_corrections').insert({ tenant_id: tenant.id, employee_id: empId, date: d, check_in: new Date(d + 'T' + cf.check_in).toISOString(), check_out: new Date(d + 'T' + cf.check_out).toISOString(), reason: cf.reason })
+    setOpenCorr(false); toast(t('common.saved')); load()
+  }
+  const decideCorr = async (c: any, decision: 'approved' | 'rejected') => {
+    await supabase.from('attendance_corrections').update({ status: decision, decided_by: profile.full_name, decided_at: new Date().toISOString() }).eq('id', c.id)
+    if (decision === 'approved') {
+      const existing = (await supabase.from('attendance').select('*').eq('employee_id', c.employee_id).eq('date', c.date).maybeSingle()).data
+      const worked = Math.round((new Date(c.check_out).getTime() - new Date(c.check_in).getTime()) / 60000)
+      if (existing) await supabase.from('attendance').update({ check_in: c.check_in, check_out: c.check_out, worked_minutes: worked, status: 'present', note: 'Corrected' }).eq('id', existing.id)
+      else await supabase.from('attendance').insert({ tenant_id: tenant.id, employee_id: c.employee_id, date: c.date, check_in: c.check_in, check_out: c.check_out, worked_minutes: worked, status: 'present', source: 'correction' })
+    }
+    await supabase.from('audit_logs').insert({ tenant_id: tenant.id, actor_id: profile.id, actor_name: profile.full_name, action: 'attendance.' + decision, entity: 'attendance_corrections', entity_id: c.id, detail: `Correction ${c.date}` })
+    toast(t('common.saved')); load()
+  }
 
   const monthly = useMemo(() => {
     const byEmp: Record<string, any> = {}
@@ -54,11 +80,13 @@ export default function Attendance() {
   }, [month])
 
   if (loading) return <Spinner />
+  const pendingCorr = corr.filter((c) => c.status === 'pending')
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="text-xl font-extrabold tracking-tight">{t('nav.attendance')}</h1><p className="text-xs text-slate-500">{fmtDate(date, lang)}</p></div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Input type="date" value={date} onChange={(e: any) => setDate(e.target.value)} className="w-auto" />
+        <button onClick={() => setOpenCorr(true)} className="btn-outline text-xs"><CalendarClock size={14} />{t('att.requestCorrection')}</button>
         <button onClick={() => downloadCSV('attendance.csv', [['Employee', 'Date', 'Check in', 'Check out', 'Status', 'Worked (min)', 'Late (min)'], ...recs.map((r) => { const e = emps.find((x) => x.id === r.employee_id); return [`${e?.first_name} ${e?.last_name}`, r.date, r.check_in || '', r.check_out || '', r.status, r.worked_minutes, r.late_minutes] })])} className="btn-outline text-xs"><Download size={14} />{t('common.export')}</button>
       </div>
     </div>
@@ -68,10 +96,12 @@ export default function Attendance() {
       <Stat label={t('att.absent')} value={summary.absent} icon={<UserX size={18} />} tone="rose" />
       <Stat label={t('att.overtime')} value={`${summary.ot}h`} icon={<Timer size={18} />} tone="cyan" />
     </div>
-    <Tabs value={tab} onChange={setTab} tabs={[{ key: 'daily', label: lang === 'ar' ? 'الحضور اليومي' : 'Daily' }, { key: 'monthly', label: t('att.monthSummary') }]} />
-    {tab === 'daily' && <Card><Table head={[t('common.name'), t('att.checkIn'), t('att.checkOut'), t('att.worked'), t('common.status'), '']} empty={null}>
-      {emps.map((e) => { const r = recs.find((x) => x.employee_id === e.id); return <tr key={e.id} className="row-hover">
+    <Tabs value={tab} onChange={setTab} tabs={[{ key: 'daily', label: lang === 'ar' ? 'الحضور اليومي' : 'Daily' }, { key: 'monthly', label: t('att.monthSummary') }, { key: 'shifts', label: t('att.shifts') }, { key: 'corrections', label: `${t('att.corrections')}${pendingCorr.length ? ` (${pendingCorr.length})` : ''}` }]} />
+
+    {tab === 'daily' && <Card><Table head={[t('common.name'), t('att.shift'), t('att.checkIn'), t('att.checkOut'), t('att.worked'), t('common.status'), '']}>
+      {emps.map((e) => { const r = recs.find((x) => x.employee_id === e.id); const sh = shifts.find((s) => s.id === e.shift_id); return <tr key={e.id} className="row-hover">
         <td className="td"><p className="font-semibold">{lang === 'ar' ? `${e.first_name_ar || e.first_name} ${e.last_name_ar || e.last_name}` : `${e.first_name} ${e.last_name}`}</p><p className="text-[11px] text-slate-400">{e.code} · {e.departments?.name_en}</p></td>
+        <td className="td text-slate-500">{sh ? `${sh.name} ${String(sh.start_time).slice(0, 5)}` : '—'}</td>
         <td className="td">{fmtTime(r?.check_in)}</td><td className="td">{fmtTime(r?.check_out)}</td><td className="td">{Math.round((r?.worked_minutes || 0) / 60)}h</td>
         <td className="td"><Badge tone={statusTone(r?.status || 'absent')}>{r ? (t('att.' + r.status) || r.status) : t('att.absent')}</Badge></td>
         <td className="td text-end">{can('attendance.manage') && <div className="flex justify-end gap-1">
@@ -81,11 +111,63 @@ export default function Attendance() {
         </div>}</td>
       </tr> })}
     </Table></Card>}
+
     {tab === 'monthly' && <Card><Table head={[t('common.name'), t('att.present'), t('att.late'), t('att.absent'), t('att.worked'), t('att.overtime')]}>
       {emps.map((e) => { const s = monthly[e.id] || { present: 0, late: 0, absent: 0, hours: 0, ot: 0 }; return <tr key={e.id} className="row-hover">
         <td className="td font-semibold">{lang === 'ar' ? `${e.first_name_ar || e.first_name} ${e.last_name_ar || e.last_name}` : `${e.first_name} ${e.last_name}`}</td>
         <td className="td">{s.present}</td><td className="td">{s.late}</td><td className="td">{s.absent}</td><td className="td">{Math.round(s.hours)}h</td><td className="td">{Math.round(s.ot)}h</td>
       </tr> })}
     </Table></Card>}
+
+    {tab === 'shifts' && <div className="grid gap-4 lg:grid-cols-3">
+      <Card><CardHead title={t('att.shifts')} right={can('attendance.manage') ? <button onClick={() => setOpenShift(true)} className="btn-ghost px-2 py-1 text-xs"><Plus size={13} /></button> : null} />
+        <div className="space-y-2 px-4 pb-4">{shifts.map((s) => <div key={s.id} className="rounded-xl border border-slate-100 p-3 dark:border-white/10">
+          <div className="flex items-center justify-between"><p className="text-sm font-bold">{s.name}</p><Badge tone="blue">{String(s.start_time).slice(0, 5)}–{String(s.end_time).slice(0, 5)}</Badge></div>
+          <p className="mt-1 text-[11px] text-slate-400">{lang === 'ar' ? 'سماح' : 'Grace'} {s.grace_minutes} min · {emps.filter((e) => e.shift_id === s.id).length} {lang === 'ar' ? 'موظف' : 'assigned'}</p>
+        </div>)}{shifts.length === 0 && <p className="py-6 text-center text-xs text-slate-400">{t('common.empty')}</p>}</div>
+      </Card>
+      <Card className="lg:col-span-2"><CardHead title={lang === 'ar' ? 'تعيين الشيفتات' : 'Shift assignment'} sub={lang === 'ar' ? 'اختر شيفت لكل موظف' : 'Pick a shift per employee'} />
+        <div className="max-h-[420px] space-y-1 overflow-y-auto px-4 pb-4">{emps.map((e) => <div key={e.id} className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate text-xs">{e.first_name} {e.last_name} <span className="text-slate-400">{e.code}</span></span>
+          <select className="input w-auto py-1 text-xs" value={e.shift_id || ''} onChange={(ev) => assign(e.id, ev.target.value)} disabled={!can('attendance.manage')}>
+            <option value="">—</option>{shifts.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </div>)}</div>
+      </Card>
+    </div>}
+
+    {tab === 'corrections' && <Card><CardHead title={t('att.corrections')} sub={lang === 'ar' ? 'طلبات تعديل وقت الحضور أو الانصراف' : 'Requests to fix a check-in or check-out'} />
+      <Table head={[t('common.name'), t('common.date'), t('att.checkIn'), t('att.checkOut'), t('common.reason'), t('common.status'), '']} empty={corr.length === 0 ? t('common.empty') : null}>
+        {corr.map((c) => <tr key={c.id} className="row-hover">
+          <td className="td"><p className="font-semibold">{c.employees?.first_name} {c.employees?.last_name}</p><p className="text-[11px] text-slate-400">{c.employees?.code}</p></td>
+          <td className="td">{fmtDate(c.date, lang)}</td><td className="td">{fmtTime(c.check_in)}</td><td className="td">{fmtTime(c.check_out)}</td>
+          <td className="td max-w-[220px] truncate text-slate-500">{c.reason}</td>
+          <td className="td"><Badge tone={statusTone(c.status)}>{t('common.' + c.status)}</Badge></td>
+          <td className="td text-end">{c.status === 'pending' && can('attendance.manage') && <div className="flex justify-end gap-1">
+            <button onClick={() => decideCorr(c, 'approved')} className="btn-ghost px-2 py-1 text-[11px] text-emerald-600"><Check size={13} />{t('common.approve')}</button>
+            <button onClick={() => decideCorr(c, 'rejected')} className="btn-ghost px-2 py-1 text-[11px] text-rose-600"><X size={13} />{t('common.reject')}</button>
+          </div>}</td>
+        </tr>)}
+      </Table></Card>}
+
+    <Modal open={openShift} onClose={() => setOpenShift(false)} title={t('att.shifts')}>
+      <div className="space-y-3">
+        <Field label={t('common.name')}><Input value={sf.name} onChange={(e: any) => setSf({ ...sf, name: e.target.value })} placeholder="Morning" /></Field>
+        <div className="grid grid-cols-2 gap-3"><Field label={t('common.from')}><Input type="time" value={sf.start_time} onChange={(e: any) => setSf({ ...sf, start_time: e.target.value })} /></Field>
+          <Field label={t('common.to')}><Input type="time" value={sf.end_time} onChange={(e: any) => setSf({ ...sf, end_time: e.target.value })} /></Field></div>
+        <Field label={t('set.grace')}><Input type="number" value={sf.grace_minutes} onChange={(e: any) => setSf({ ...sf, grace_minutes: e.target.value })} /></Field>
+        <div className="flex justify-end gap-2"><button className="btn-outline text-xs" onClick={() => setOpenShift(false)}>{t('common.cancel')}</button><button className="btn-primary text-xs" onClick={addShift}>{t('common.save')}</button></div>
+      </div>
+    </Modal>
+
+    <Modal open={openCorr} onClose={() => setOpenCorr(false)} title={t('att.requestCorrection')}>
+      <div className="space-y-3">
+        <Field label={t('common.date')}><Input type="date" value={cf.date} onChange={(e: any) => setCf({ ...cf, date: e.target.value })} /></Field>
+        <div className="grid grid-cols-2 gap-3"><Field label={t('att.checkIn')}><Input type="time" value={cf.check_in} onChange={(e: any) => setCf({ ...cf, check_in: e.target.value })} /></Field>
+          <Field label={t('att.checkOut')}><Input type="time" value={cf.check_out} onChange={(e: any) => setCf({ ...cf, check_out: e.target.value })} /></Field></div>
+        <Field label={t('common.reason')}><textarea className="input min-h-[70px]" value={cf.reason} onChange={(e: any) => setCf({ ...cf, reason: e.target.value })} /></Field>
+        <div className="flex justify-end gap-2"><button className="btn-outline text-xs" onClick={() => setOpenCorr(false)}>{t('common.cancel')}</button><button className="btn-primary text-xs" onClick={requestCorr}>{t('common.save')}</button></div>
+      </div>
+    </Modal>
   </div>
 }

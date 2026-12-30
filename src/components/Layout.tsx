@@ -7,7 +7,7 @@ import { supabase } from '../lib/supabase'
 import logo from '../assets/logo.jpg'
 import {
   LayoutDashboard, Users, Clock, CalendarDays, Inbox, Wallet, UserPlus, Target, GraduationCap,
-  CheckSquare, FolderOpen, BarChart3, Megaphone, Network, ShieldCheck, ScrollText, Settings,
+  CheckSquare, FolderOpen, BarChart3, Megaphone, Network, ShieldCheck, ScrollText, Settings, ClipboardCheck,
   Building2, Package, PieChart, Bell, LogOut, Menu, X, Globe, Moon, Sun, User, FileText, ClipboardList,
 } from 'lucide-react'
 
@@ -24,6 +24,7 @@ const groups: { label?: string; items: Item[] }[] = [
   ] },
   { items: [
     { to: '/app/recruitment', key: 'nav.recruitment', icon: UserPlus, perm: 'recruitment.view' },
+    { to: '/app/onboarding', key: 'nav.onboarding', icon: ClipboardList, perm: 'employees.view' },
     { to: '/app/performance', key: 'nav.performance', icon: Target, perm: 'performance.view' },
     { to: '/app/training', key: 'nav.training', icon: GraduationCap, perm: 'training.view' },
     { to: '/app/tasks', key: 'nav.tasks', icon: CheckSquare, perm: 'tasks.view' },

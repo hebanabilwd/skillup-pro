@@ -1,0 +1,10 @@
+import { chromium } from 'playwright-core'
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']})
+const p=await (await b.newContext({viewport:{width:1440,height:960}})).newPage()
+await p.goto('https://hebanabilwd.github.io/skillup-pro/',{waitUntil:'networkidle'})
+await p.getByText('Company admin (ISG)').click(); await p.waitForTimeout(6000)
+await p.goto('https://hebanabilwd.github.io/skillup-pro/#/app/reports',{waitUntil:'domcontentloaded'}); await p.waitForTimeout(3500)
+await p.screenshot({path:'/downloads/skillup-live-reports.png'})
+await p.goto('https://hebanabilwd.github.io/skillup-pro/#/app/leave',{waitUntil:'domcontentloaded'}); await p.waitForTimeout(3500)
+await p.screenshot({path:'/downloads/skillup-live-leave.png'})
+await b.close()

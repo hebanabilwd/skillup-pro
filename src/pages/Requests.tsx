@@ -18,9 +18,18 @@ export default function Requests({ onlyLeave = false }: { onlyLeave?: boolean })
   const list = useMemo(() => rows.filter((r) => tab === 'all' || r.status === tab), [rows, tab])
 
   const decide = async (r: any, decision: 'approved' | 'rejected', comment = '') => {
-    const { error } = await supabase.from('requests').update({ status: decision, decided_at: new Date().toISOString() }).eq('id', r.id)
+    const total = r.total_steps || 1
+    const step = r.current_step || 1
+    // an approval that still has steps left only advances the chain
+    const advances = decision === 'approved' && step < total
+    const patch = advances ? { current_step: step + 1 } : { status: decision, decided_at: new Date().toISOString() }
+    const { error } = await supabase.from('requests').update(patch).eq('id', r.id)
     if (error) return toast(error.message, 'err')
-    await supabase.from('request_approvals').insert({ tenant_id: tenant.id, request_id: r.id, step: r.current_step || 1, approver_id: profile.id, approver_name: profile.full_name, decision, comment, decided_at: new Date().toISOString() })
+    await supabase.from('request_approvals').insert({ tenant_id: tenant.id, request_id: r.id, step, approver_id: profile.id, approver_name: profile.full_name, decision, comment: advances ? (comment || 'Approved at this level, forwarded') : comment, decided_at: new Date().toISOString() })
+    if (advances) {
+      await supabase.from('notifications').insert({ tenant_id: tenant.id, profile_id: null, title: 'Request moved to the next approver', title_ar: 'انتقل الطلب للمرحلة التالية', body: r.title, kind: 'approval' })
+      toast(`${t('req.step')} ${step}/${total} · ${t('common.saved')}`); load(); return
+    }
     if (r.type === 'leave' && r.leave_type_id && decision === 'approved') {
       const { data: bal } = await supabase.from('leave_balances').select('*').eq('employee_id', r.employee_id).eq('leave_type_id', r.leave_type_id).maybeSingle()
       if (bal) await supabase.from('leave_balances').update({ used: Number(bal.used) + Number(r.days || 0), pending: Math.max(0, Number(bal.pending) - Number(r.days || 0)) }).eq('id', bal.id)
@@ -47,7 +56,7 @@ export default function Requests({ onlyLeave = false }: { onlyLeave?: boolean })
         <td className="td"><p className="font-semibold">{lang === 'ar' ? `${r.employees?.first_name_ar || r.employees?.first_name} ${r.employees?.last_name_ar || r.employees?.last_name}` : `${r.employees?.first_name} ${r.employees?.last_name}`}</p><p className="text-[11px] text-slate-400">{r.employees?.code} · {r.title}</p></td>
         <td className="td max-w-[220px] truncate text-slate-500">{r.reason}</td>
         <td className="td">{fmtDate(r.from_date || r.created_at, lang)}{r.days ? ` · ${r.days} ${t('common.days')}` : ''}</td>
-        <td className="td"><Badge tone={statusTone(r.status)}>{t('common.' + r.status)}</Badge></td>
+        <td className="td"><div className="flex flex-col gap-1"><Badge tone={statusTone(r.status)}>{t('common.' + r.status)}</Badge>{r.status === 'pending' && <span className="text-[10px] text-slate-400">{t('req.step')} {r.current_step || 1} / {r.total_steps || 1}</span>}</div></td>
         <td className="td text-end"><div className="flex justify-end gap-1">
           <button onClick={() => openTrail(r)} className="btn-ghost px-2 py-1 text-[11px]">{t('common.details')}</button>
           {r.status === 'pending' && can('requests.approve') && <>

@@ -24,6 +24,8 @@ import Audit from './pages/Audit'
 import Org from './pages/Org'
 import MySpace from './pages/MySpace'
 import Platform from './pages/Platform'
+import Onboarding from './pages/Onboarding'
+import Careers from './pages/Careers'
 import { Spinner } from './components/ui'
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -42,6 +44,7 @@ export default function App() {
   return <I18nProvider lang={lang} setLang={setLang}>
     <Routes>
       <Route path="/" element={loading ? <div className="grid min-h-full place-items-center"><Spinner /></div> : session ? <Navigate to="/app" replace /> : <Login />} />
+      <Route path="/careers" element={<Careers />} />
       <Route path="/app" element={<Protected><Dashboard /></Protected>} />
       <Route path="/app/employees" element={<Protected><Employees /></Protected>} />
       <Route path="/app/employees/:id" element={<Protected><EmployeeDetail /></Protected>} />
@@ -50,6 +53,7 @@ export default function App() {
       <Route path="/app/requests" element={<Protected><Requests /></Protected>} />
       <Route path="/app/payroll" element={<Protected><Payroll /></Protected>} />
       <Route path="/app/recruitment" element={<Protected><Recruitment /></Protected>} />
+      <Route path="/app/onboarding" element={<Protected><Onboarding /></Protected>} />
       <Route path="/app/performance" element={<Protected><Performance /></Protected>} />
       <Route path="/app/training" element={<Protected><Training /></Protected>} />
       <Route path="/app/tasks" element={<Protected><Tasks /></Protected>} />
