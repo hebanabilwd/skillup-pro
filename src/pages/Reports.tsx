@@ -5,7 +5,6 @@ import { useI18n, pick } from '../lib/i18n'
 import { Card, CardHead, Spinner, Table, fmtDate, fmtMoney, downloadCSV, Tabs, Stat, BarChart } from '../components/ui'
 import { Download, Printer, FileSpreadsheet, FileText as FileIcon } from 'lucide-react'
 import { downloadPdf, downloadXlsx, buildReportNode } from '../lib/dailyReport'
-import type { DailyRow } from '../lib/dailyReport'
 
 const iso = (d: Date) => d.toISOString().slice(0, 10)
 
@@ -49,28 +48,6 @@ export default function Reports() {
   const ExportBtn = ({ name: f, rows }: { name: string; rows: any[][] }) => <button onClick={() => downloadCSV(f, rows)} className="btn-outline text-xs"><Download size={14} />{t('common.export')}</button>
   const PrintBtn = () => <button onClick={print} className="btn-outline text-xs"><Printer size={14} />{L('طباعة', 'Print')}</button>
 
-  const dailyRows = (): DailyRow[] => {
-    const scopeEmps = who ? scope.filter((e) => e.id === who) : scope
-    return scopeEmps.map((e) => {
-      const a = att.find((x) => x.employee_id === e.id && x.date === day)
-      const lv = reqs.find((r) => r.type === 'leave' && r.employee_id === e.id && r.status === 'approved' && r.from_date <= day && (r.to_date || r.from_date) >= day)
-      const openTasks = tasks.filter((tk) => tk.assignee_id === e.id && tk.status !== 'done').length
-      return {
-        code: e.code || '', name: `${e.first_name} ${e.last_name}`.trim(), department: deptName(e.department_id),
-        checkIn: a?.check_in ? String(a.check_in).slice(0, 5) : '—', checkOut: a?.check_out ? String(a.check_out).slice(0, 5) : '—',
-        status: a ? (a.status === 'late' ? L('متأخر', 'Late') : a.status === 'absent' ? L('غائب', 'Absent') : a.status === 'remote' ? L('عن بعد', 'Remote') : L('حاضر', 'Present')) : L('لم يسجل', 'No record'),
-        late: a?.late_minutes || 0, overtime: a?.overtime_minutes || 0,
-        leave: lv ? lv.title || L('إجازة', 'Leave') : '', tasks: openTasks ? String(openTasks) : '',
-      }
-    })
-  }
-  const dailyInput = () => ({
-    tenantName: tenant?.name || '', tenantNameAr: tenant?.name_ar, logo: tenant?.logo_url || null,
-    primary: tenant?.primary_color || '#1E3A8A', secondary: tenant?.secondary_color || '#7C3AED', accent: tenant?.accent_color || '#06B6D4',
-    date: day, lang: lang as 'ar' | 'en', scope: (who ? 'employee' : 'company') as 'employee' | 'company',
-    rows: dailyRows(),
-    summary: { employees: dailyRows().length, present: dailyRows().filter((r) => ['Present', 'Late', 'Remote', 'حاضر', 'متأخر', 'عن بعد'].includes(r.status)).length, late: dailyRows().filter((r) => (r.late || 0) > 0).length, absent: dailyRows().filter((r) => ['Absent', 'غائب'].includes(r.status)).length, onLeave: dailyRows().filter((r) => r.leave).length, tasks: tasks.filter((t) => t.status !== 'done').length },
-  })
   const previewRef = React.useRef<HTMLDivElement>(null)
   React.useEffect(() => {
     if (tab !== 'daily' || !previewRef.current) return
@@ -78,7 +55,48 @@ export default function Reports() {
     previewRef.current.innerHTML = ''
     previewRef.current.appendChild(node)
   })
-  const doPdf = async () => { setBusy(true); try { await downloadPdf(dailyInput()) } finally { setBusy(false) } }
+  const dayList = () => { const out: string[] = []; const a = new Date(from + 'T00:00:00'); const b = new Date(to + 'T00:00:00'); for (let d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) out.push(iso(d)); return out }
+  const reportRows = (): { head: string[]; rows: string[][]; mode: 'days' | 'employees' } => {
+    const ar = lang === 'ar'
+    if (who) {
+      const e = scope.find((x) => x.id === who)
+      const head = ar ? ['التاريخ', 'الحضور', 'الانصراف', 'الحالة', 'تأخير (دقيقة)', 'إضافي (دقيقة)', 'إجازة', 'مهام'] : ['Date', 'Check-in', 'Check-out', 'Status', 'Late (min)', 'Overtime (min)', 'Leave', 'Tasks']
+      const rows = dayList().map((d) => {
+        const a = att.find((x) => x.employee_id === who && x.date === d)
+        const lv = reqs.find((r) => r.type === 'leave' && r.employee_id === who && r.status === 'approved' && r.from_date <= d && (r.to_date || r.from_date) >= d)
+        const openT = tasks.filter((tk) => tk.assignee_id === who && tk.status !== 'done').length
+        return [fmtDate(d, lang), a?.check_in ? String(a.check_in).slice(0, 5) : '—', a?.check_out ? String(a.check_out).slice(0, 5) : '—',
+          a ? (a.status === 'late' ? L('متأخر', 'Late') : a.status === 'absent' ? L('غائب', 'Absent') : a.status === 'remote' ? L('عن بعد', 'Remote') : L('حاضر', 'Present')) : L('لم يسجل', 'No record'),
+          String(a?.late_minutes || 0), String(a?.overtime_minutes || 0), lv ? (lv.title || L('إجازة', 'Leave')) : '—', openT ? String(openT) : '—']
+      })
+      return { head, rows, mode: 'days' }
+    }
+    const head = ar ? ['الكود', 'الاسم', 'الإدارة', 'أيام حضور', 'أيام تأخير', 'أيام غياب', 'إجازات (يوم)', 'مهام مفتوحة'] : ['Code', 'Employee', 'Department', 'Days present', 'Late days', 'Absent days', 'Leave days', 'Open tasks']
+    const rows = scope.map((e) => {
+      const mine = att.filter((a) => a.employee_id === e.id)
+      const leaveDays = reqs.filter((r) => r.type === 'leave' && r.employee_id === e.id && r.status === 'approved').reduce((x, r) => x + Number(r.days || 0), 0)
+      return [e.code || '', `${e.first_name} ${e.last_name}`.trim(), deptName(e.department_id),
+        String(mine.filter((a) => ['present', 'late', 'remote'].includes(a.status)).length),
+        String(mine.filter((a) => (a.late_minutes || 0) > 0 || a.status === 'late').length),
+        String(mine.filter((a) => a.status === 'absent').length),
+        String(leaveDays),
+        String(tasks.filter((tk) => tk.assignee_id === e.id && tk.status !== 'done').length)]
+    })
+    return { head, rows, mode: 'employees' }
+  }
+  const dailyInput = () => {
+    const r = reportRows()
+    const rr = reportRows()
+    const presentCount = who ? rr.rows.filter((x) => ['Present', 'Late', 'Remote', 'حاضر', 'متأخر', 'عن بعد'].includes(x[3])).length : rr.rows.reduce((a, x) => a + Number(x[3] || 0), 0)
+    return {
+      tenantName: tenant?.name || '', tenantNameAr: tenant?.name_ar, logo: tenant?.logo_url || null,
+      primary: tenant?.primary_color || '#1E3A8A', secondary: tenant?.secondary_color || '#7C3AED', accent: tenant?.accent_color || '#06B6D4',
+      date: from === to ? from : `${from} → ${to}`, lang: lang as 'ar' | 'en', scope: (who ? 'employee' : 'company') as 'employee' | 'company',
+      mode: r.mode, head: r.head, rows: r.rows,
+      summary: { employees: who ? 1 : scope.length, present: presentCount, late: rr.rows.filter((x) => Number(x[4] || 0) > 0).length, absent: rr.rows.filter((x) => Number(x[5] || 0) > 0 || x[3] === 'Absent' || x[3] === 'غائب').length, onLeave: rr.rows.filter((x) => (x[6] || '—') !== '—').length, tasks: tasks.filter((t) => t.status !== 'done').length },
+    }
+  }
+  const doPdf = async () => { setBusy(true); try { const pages = await downloadPdf(dailyInput()); window.setTimeout(() => alert(L(`تم تنزيل PDF في ${pages} صفحة`, `PDF downloaded (${pages} page${pages > 1 ? 's' : ''})`)), 200) } finally { setBusy(false) } }
   const doXlsx = () => downloadXlsx(dailyInput())
   if (loading) return <Spinner />
   return <div className="space-y-4">
@@ -103,15 +121,18 @@ export default function Reports() {
       <p className="ms-auto text-[11px] text-slate-500">{scope.length} {L('موظف', 'employees')}</p>
     </div></Card>
 
-    {tab === 'daily' && <Card><CardHead title={L('تقرير اليوم (PDF و Excel)', 'Daily report (PDF & Excel)')} sub={L('بيحضّر تقرير لبوم واحد، لكل الشركة أو لموظف واحد، بلوجو الشركة وألوانها', 'One day, whole company or a single employee, with the company logo and colours')} />
-      <div className="flex flex-wrap items-end gap-3 px-4 pb-4">
-        <div><label className="mb-1 block text-[11px] font-bold text-slate-500">{L('التاريخ', 'Date')}</label><input type="date" className="input w-auto" value={day} onChange={(e) => setDay(e.target.value)} /></div>
+    {tab === 'daily' && <Card><CardHead title={L('تقارير PDF و Excel', 'PDF & Excel reports')} sub={L('موظف واحد أو كل الموظفين · يوم واحد أو فترة كاملة · بلوجو الشركة وألوانها', 'One employee or everyone · a single day or a full period · with the company logo and colours')} />
+      <div className="flex flex-wrap items-end gap-3 px-4 pb-3">
+        <div><label className="mb-1 block text-[11px] font-bold text-slate-500">{L('من', 'From')}</label><input type="date" className="input w-auto" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        <div><label className="mb-1 block text-[11px] font-bold text-slate-500">{L('إلى', 'To')}</label><input type="date" className="input w-auto" value={to} onChange={(e) => setTo(e.target.value)} /></div>
         <div><label className="mb-1 block text-[11px] font-bold text-slate-500">{L('الموظف', 'Employee')}</label>
           <select className="input w-auto" value={who} onChange={(e) => setWho(e.target.value)}><option value="">{L('كل الموظفين', 'All employees')}</option>{scope.map((e) => <option key={e.id} value={e.id}>{e.first_name} {e.last_name}</option>)}</select></div>
+        <button onClick={() => { setFrom(iso(new Date())); setTo(iso(new Date())) }} className="btn-ghost text-[11px]">{L('يوم واحد', 'One day')}</button>
+        <button onClick={() => { const n = new Date(); setFrom(iso(new Date(n.getFullYear(), n.getMonth(), 1))); setTo(iso(n)) }} className="btn-ghost text-[11px]">{L('هذا الشهر', 'This month')}</button>
         <button onClick={doPdf} disabled={busy} className="btn-primary text-xs"><FileIcon size={14} />{busy ? L('جاري التحضير...', 'Preparing...') : 'PDF'}</button>
         <button onClick={doXlsx} className="btn-outline text-xs"><FileSpreadsheet size={14} />Excel (.xlsx)</button>
       </div>
-      <p className="px-4 pb-2 text-[11px] text-slate-500">{L('التقرير بيطلع صفحة واحدة: هيدر باللوجو والاسم والتاريخ، ملخص أرقام، وجدول الموظفين. دي معاينة مطابقة للـ PDF:', 'The PDF is one page: header with logo, name and date, a summary strip, and the employee table. This preview is what the PDF looks like:')}</p>
+      <p className="px-4 pb-2 text-[11px] text-slate-500">{L('دي معاينة مطابقة للـ PDF. لو الفترة طويلة التقرير بيتقسم صفحات مرتبة من غير ما يقطع صف.', 'This preview matches the PDF. Long periods are split across pages without cutting a row.')}</p>
       <div className="overflow-auto px-4 pb-4"><div ref={previewRef} className="mx-auto w-[794px] origin-top scale-[0.72] shadow-lift" style={{ marginBottom: -220 }} /></div>
     </Card>}
 

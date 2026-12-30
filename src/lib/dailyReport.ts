@@ -13,7 +13,9 @@ export type DailyReportInput = {
   primary: string; secondary: string; accent: string
   date: string; lang: 'ar' | 'en'
   scope: 'company' | 'employee'
-  rows: DailyRow[]
+  mode?: 'days' | 'employees'
+  head?: string[]
+  rows: string[][]
   summary: { employees: number; present: number; late: number; absent: number; onLeave: number; tasks: number }
 }
 
@@ -25,8 +27,8 @@ export function buildReportNode(d: DailyReportInput): HTMLElement {
   const title = d.scope === 'employee' ? (ar ? 'تقرير يوم الموظف' : 'Employee daily report') : (ar ? 'التقرير اليومي للموظفين' : 'Daily attendance report')
   const company = ar ? (d.tenantNameAr || d.tenantName) : d.tenantName
   const initials = (company || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('')
-  const head = [ar ? 'الكود' : 'Code', ar ? 'الاسم' : 'Employee', ar ? 'الإدارة' : 'Department', ar ? 'الحضور' : 'Check-in', ar ? 'الانصراف' : 'Check-out', ar ? 'الحالة' : 'Status', ar ? 'تأخير' : 'Late (min)', ar ? 'إضافي' : 'Overtime', ar ? 'إجازة' : 'Leave', ar ? 'مهام' : 'Tasks']
-  const cells = d.rows.map((r) => [r.code, r.name, r.department, r.checkIn, r.checkOut, r.status, r.late || '—', r.overtime || '—', r.leave || '—', r.tasks || '—'])
+  const head = d.head || [ar ? 'الكود' : 'Code', ar ? 'الاسم' : 'Employee']
+  const cells = d.rows
   const box = (label: string, value: any, color: string) => `<div style="flex:1;border:1px solid #E2E8F0;border-radius:10px;padding:10px 12px;background:#fff">
       <div style="font-size:10px;color:#64748B;margin-bottom:4px">${esc(label)}</div>
       <div style="font-size:20px;font-weight:800;color:${color}">${esc(value)}</div></div>`
@@ -75,7 +77,7 @@ export function buildReportNode(d: DailyReportInput): HTMLElement {
   return el
 }
 
-export async function downloadPdf(d: DailyReportInput) {
+export async function downloadPdf(d: DailyReportInput): Promise<number> {
   const node = buildReportNode(d)
   const holder = document.createElement('div')
   holder.style.cssText = 'position:fixed;left:-10000px;top:0;background:#fff;z-index:-1'
@@ -88,26 +90,42 @@ export async function downloadPdf(d: DailyReportInput) {
     const margin = 24
     const imgW = pw - margin * 2
     const imgH = (canvas.height * imgW) / canvas.width
-    const img = canvas.toDataURL('image/jpeg', 0.95)
-    if (imgH <= ph - margin * 2) {
-      pdf.addImage(img, 'JPEG', margin, margin, imgW, imgH)
+    const usableH = ph - margin * 2
+    if (imgH <= usableH) {
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', margin, margin, imgW, imgH)
     } else {
-      // one page only: scale down to fit
-      const fit = (ph - margin * 2) / imgH
-      pdf.addImage(img, 'JPEG', margin, margin, imgW * fit, imgH * fit)
+      // slice the rendered report across pages without cutting a row in half
+      const pxPerPage = Math.floor((canvas.width * usableH) / imgW)
+      let y = 0, page = 0
+      while (y < canvas.height) {
+        const sliceH = Math.min(pxPerPage, canvas.height - y)
+        const c2 = document.createElement('canvas')
+        c2.width = canvas.width; c2.height = sliceH
+        const ctx = c2.getContext('2d')!
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c2.width, c2.height)
+        ctx.drawImage(canvas, 0, y, canvas.width, sliceH, 0, 0, canvas.width, sliceH)
+        if (page > 0) pdf.addPage()
+        const h = (sliceH * imgW) / canvas.width
+        pdf.addImage(c2.toDataURL('image/jpeg', 0.95), 'JPEG', margin, margin, imgW, h)
+        pdf.setFontSize(8); pdf.setTextColor(148, 163, 184)
+        pdf.text(`${page + 1}`, pw / 2, ph - 10, { align: 'center' })
+        y += sliceH; page++
+      }
     }
-    pdf.save(`skillup-${d.scope}-daily-${d.date}.pdf`)
+    const pages = pdf.getNumberOfPages()
+    pdf.save(`skillup-${d.scope}-${d.mode || 'daily'}-${d.date}.pdf`)
+    return pages
   } finally { holder.remove() }
+  return 1
 }
 
 export function downloadXlsx(d: DailyReportInput) {
   const ar = d.lang === 'ar'
-  const head = ar ? ['الكود', 'الاسم', 'الإدارة', 'الحضور', 'الانصراف', 'الحالة', 'تأخير (دقيقة)', 'إضافي (دقيقة)', 'إجازة', 'مهام']
-    : ['Code', 'Employee', 'Department', 'Check-in', 'Check-out', 'Status', 'Late (min)', 'Overtime (min)', 'Leave', 'Tasks']
-  const data = [head, ...d.rows.map((r) => [r.code, r.name, r.department, r.checkIn, r.checkOut, r.status, r.late || 0, r.overtime || 0, r.leave || '', r.tasks || ''])]
+  const head = d.head || (ar ? ['الكود', 'الاسم'] : ['Code', 'Employee'])
+  const data = [head, ...d.rows]
   const ws = XLSX.utils.aoa_to_sheet(data)
   ws['!cols'] = head.map(() => ({ wch: 18 }))
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, ar ? 'تقرير اليوم' : 'Daily report')
-  XLSX.writeFile(wb, `skillup-${d.scope}-daily-${d.date}.xlsx`)
+  XLSX.writeFile(wb, `skillup-${d.scope}-${d.mode || 'daily'}-${d.date}.xlsx`)
 }
