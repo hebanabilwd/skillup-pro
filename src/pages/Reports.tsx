@@ -3,54 +3,137 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useI18n, pick } from '../lib/i18n'
 import { Card, CardHead, Spinner, Table, fmtDate, fmtMoney, downloadCSV, Tabs, Stat, BarChart } from '../components/ui'
-import { Download, BarChart3 } from 'lucide-react'
+import { Download, Printer } from 'lucide-react'
+
+const iso = (d: Date) => d.toISOString().slice(0, 10)
+
 export default function Reports() {
   const { tenant, lang } = useAuth(); const { t } = useI18n()
+  const now = new Date()
+  const [from, setFrom] = useState(iso(new Date(now.getFullYear(), now.getMonth(), 1)))
+  const [to, setTo] = useState(iso(now))
+  const [dept, setDept] = useState('')
   const [tab, setTab] = useState('attendance'); const [loading, setLoading] = useState(true)
-  const [emps, setEmps] = useState<any[]>([]); const [att, setAtt] = useState<any[]>([]); const [reqs, setReqs] = useState<any[]>([]); const [lines, setLines] = useState<any[]>([]); const [deps, setDeps] = useState<any[]>([])
+  const [emps, setEmps] = useState<any[]>([]); const [att, setAtt] = useState<any[]>([]); const [reqs, setReqs] = useState<any[]>([])
+  const [lines, setLines] = useState<any[]>([]); const [deps, setDeps] = useState<any[]>([])
+
   useEffect(() => { (async () => {
-    const from = new Date(); from.setDate(from.getDate() - 30)
     const [e, a, r, l, d] = await Promise.all([
-      supabase.from('employees').select('id,first_name,last_name,code,department_id,status,basic_salary'),
-      supabase.from('attendance').select('*').gte('date', from.toISOString().slice(0, 10)),
-      supabase.from('requests').select('*'),
-      supabase.from('payroll_lines').select('*'),
+      supabase.from('employees').select('id,first_name,last_name,code,department_id,status,basic_salary,join_date'),
+      supabase.from('attendance').select('*').gte('date', from).lte('date', to).order('date'),
+      supabase.from('requests').select('*').gte('from_date', from),
+      supabase.from('payroll_lines').select('*, payroll_runs(month,status)'),
       supabase.from('departments').select('*')])
-    setEmps(e.data || []); setAtt(a.data || []); setReqs(r.data || []); setLines(l.data || []); setDeps(d.data || []); setLoading(false) })() }, [])
+    setEmps(e.data || []); setAtt(a.data || []); setReqs(r.data || []); setLines(l.data || []); setDeps(d.data || []); setLoading(false) })() }, [from, to])
+
   const cur = tenant?.currency || 'EGP'
-  const byDept = useMemo(() => deps.map((d) => ({ label: pick(d, 'name', lang).slice(0, 10), value: emps.filter((e) => e.department_id === d.id).length })).filter((x) => x.value), [deps, emps, lang])
+  const L = (k: string, en: string) => (lang === 'ar' ? k : en)
+  const scope = useMemo(() => (dept ? emps.filter((e) => e.department_id === dept) : emps), [emps, dept])
+  const ids = useMemo(() => new Set(scope.map((e) => e.id)), [scope])
+  const name = (id: string) => { const e = emps.find((x) => x.id === id); return e ? `${e.first_name} ${e.last_name}`.trim() : '—' }
+  const deptName = (id: string) => { const d = deps.find((x) => x.id === id); return d ? pick(d, 'name', lang) : '—' }
+  const attF = att.filter((a) => ids.has(a.employee_id))
+  const reqF = reqs.filter((r) => ids.has(r.employee_id))
+  const linesF = lines.filter((l) => ids.has(l.employee_id))
+  const leaveReqs = reqF.filter((r) => r.type === 'leave')
+  const absences = attF.filter((a) => a.status === 'absent')
+  const lates = attF.filter((a) => (a.late_minutes || 0) > 0 || a.status === 'late')
+  const terminated = scope.filter((e) => ['terminated', 'archived'].includes(e.status))
+  const byDept = deps.map((d) => ({ label: pick(d, 'name', lang).slice(0, 12), value: emps.filter((e) => e.department_id === d.id).length })).filter((x) => x.value)
+  const print = () => window.print()
+  const ExportBtn = ({ name: f, rows }: { name: string; rows: any[][] }) => <button onClick={() => downloadCSV(f, rows)} className="btn-outline text-xs"><Download size={14} />{t('common.export')}</button>
+  const PrintBtn = () => <button onClick={print} className="btn-outline text-xs"><Printer size={14} />{L('طباعة', 'Print')}</button>
+
   if (loading) return <Spinner />
   return <div className="space-y-4">
-    <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-xl font-extrabold tracking-tight">{t('rep.title')}</h1><p className="text-xs text-slate-500">{lang === 'ar' ? 'آخر ٣٠ يومًا' : 'Last 30 days'}</p></div>
-      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'attendance', label: t('rep.attendance') }, { key: 'leave', label: t('rep.leave') }, { key: 'payroll', label: t('rep.payroll') }, { key: 'headcount', label: t('rep.headcount') }]} /></div>
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div><h1 className="text-xl font-extrabold tracking-tight">{t('rep.title')}</h1>
+        <p className="text-xs text-slate-500">{fmtDate(from, lang)} → {fmtDate(to, lang)} · {dept ? deptName(dept) : L('كل الإدارات', 'All departments')}</p></div>
+      <Tabs value={tab} onChange={setTab} tabs={[
+        { key: 'attendance', label: L('الحضور الشهري', 'Monthly attendance') },
+        { key: 'leave', label: L('الإجازات', 'Leave') },
+        { key: 'payroll', label: L('تكلفة الرواتب', 'Payroll cost') },
+        { key: 'absence', label: L('الغياب والتأخير', 'Absence & lateness') },
+        { key: 'turnover', label: L('دوران الموظفين', 'Turnover') },
+        { key: 'department', label: L('تقرير الإدارة', 'By department') }]} />
+    </div>
 
-    {tab === 'attendance' && <Card><CardHead title={t('rep.attendance')} right={<button onClick={() => downloadCSV('attendance-report.csv', [['Employee', 'Date', 'Status', 'Late (min)', 'Overtime (min)'], ...att.map((a) => [`${emps.find((e) => e.id === a.employee_id)?.first_name || ''} ${emps.find((e) => e.id === a.employee_id)?.last_name || ''}`, a.date, a.status, a.late_minutes, a.overtime_minutes])])} className="btn-outline text-xs"><Download size={14} />{t('common.export')}</button>} />
+    <Card><div className="flex flex-wrap items-end gap-3 p-3">
+      <div><label className="mb-1 block text-[11px] font-bold text-slate-500">{L('من', 'From')}</label><input type="date" className="input w-auto" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+      <div><label className="mb-1 block text-[11px] font-bold text-slate-500">{L('إلى', 'To')}</label><input type="date" className="input w-auto" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+      <div><label className="mb-1 block text-[11px] font-bold text-slate-500">{L('الإدارة', 'Department')}</label>
+        <select className="input w-auto" value={dept} onChange={(e) => setDept(e.target.value)}><option value="">{L('كل الإدارات', 'All departments')}</option>{deps.map((d) => <option key={d.id} value={d.id}>{pick(d, 'name', lang)}</option>)}</select></div>
+      <p className="ms-auto text-[11px] text-slate-500">{scope.length} {L('موظف', 'employees')}</p>
+    </div></Card>
+
+    {tab === 'attendance' && <Card><CardHead title={L('الحضور الشهري', 'Monthly attendance')} right={<div className="flex gap-2"><PrintBtn /><ExportBtn name="attendance-monthly.csv" rows={[['Code', 'Employee', 'Department', 'Date', 'Status', 'Late (min)', 'Overtime (min)'], ...attF.map((a) => [emps.find((e) => e.id === a.employee_id)?.code || '', name(a.employee_id), deptName(emps.find((e) => e.id === a.employee_id)?.department_id), a.date, a.status, a.late_minutes || 0, a.overtime_minutes || 0])]} /></div>} />
       <div className="grid gap-3 px-4 pb-4 sm:grid-cols-4">
-        <Stat label={t('att.present')} value={att.filter((a) => ['present', 'late', 'remote'].includes(a.status)).length} tone="green" />
-        <Stat label={t('att.late')} value={att.filter((a) => a.status === 'late').length} tone="amber" />
-        <Stat label={t('att.absent')} value={att.filter((a) => a.status === 'absent').length} tone="rose" />
-        <Stat label={t('att.overtime')} value={`${Math.round(att.reduce((x, a) => x + (a.overtime_minutes || 0), 0) / 60)}h`} tone="cyan" />
-      </div></Card>}
-
-    {tab === 'leave' && <Card><CardHead title={t('rep.leave')} right={<button onClick={() => downloadCSV('leave-report.csv', [['Employee', 'Type', 'From', 'To', 'Days', 'Status'], ...reqs.filter((r) => r.type === 'leave').map((r) => [`${emps.find((e) => e.id === r.employee_id)?.first_name || ''}`, r.title, r.from_date, r.to_date, r.days, r.status])])} className="btn-outline text-xs"><Download size={14} />{t('common.export')}</button>} />
-      <Table head={[t('common.name'), t('common.reason'), t('common.from'), t('common.to'), t('common.days'), t('common.status')]}>
-        {reqs.filter((r) => r.type === 'leave').map((r) => <tr key={r.id} className="row-hover"><td className="td">{emps.find((e) => e.id === r.employee_id)?.first_name} {emps.find((e) => e.id === r.employee_id)?.last_name}</td><td className="td">{r.title}</td><td className="td">{fmtDate(r.from_date, lang)}</td><td className="td">{fmtDate(r.to_date, lang)}</td><td className="td">{r.days}</td><td className="td">{t('common.' + r.status)}</td></tr>)}
+        <Stat label={t('att.present')} value={attF.filter((a) => ['present', 'late', 'remote'].includes(a.status)).length} tone="green" />
+        <Stat label={t('att.late')} value={lates.length} tone="amber" />
+        <Stat label={t('att.absent')} value={absences.length} tone="rose" />
+        <Stat label={t('att.overtime')} value={`${Math.round(attF.reduce((x, a) => x + (a.overtime_minutes || 0), 0) / 60)}h`} tone="cyan" />
+      </div>
+      <Table head={[L('الكود', 'Code'), t('common.name'), L('الإدارة', 'Department'), L('أيام حضور', 'Days present'), L('تأخير', 'Late'), L('غياب', 'Absent')]}>
+        {scope.map((e) => { const rows = attF.filter((a) => a.employee_id === e.id); return <tr key={e.id} className="row-hover">
+          <td className="td">{e.code}</td><td className="td">{name(e.id)}</td><td className="td">{deptName(e.department_id)}</td>
+          <td className="td">{rows.filter((a) => ['present', 'late', 'remote'].includes(a.status)).length}</td>
+          <td className="td">{rows.filter((a) => (a.late_minutes || 0) > 0 || a.status === 'late').length}</td>
+          <td className="td">{rows.filter((a) => a.status === 'absent').length}</td></tr> })}
       </Table></Card>}
 
-    {tab === 'payroll' && <Card><CardHead title={t('rep.payroll')} right={<button onClick={() => downloadCSV('payroll-report.csv', [['Employee', 'Gross', 'Net'], ...lines.map((l) => [`${emps.find((e) => e.id === l.employee_id)?.first_name || ''}`, l.gross, l.net])])} className="btn-outline text-xs"><Download size={14} />{t('common.export')}</button>} />
+    {tab === 'leave' && <Card><CardHead title={L('الإجازات', 'Leave')} right={<div className="flex gap-2"><PrintBtn /><ExportBtn name="leave-report.csv" rows={[['Employee', 'Type', 'From', 'To', 'Days', 'Status'], ...leaveReqs.map((r) => [name(r.employee_id), r.title, r.from_date, r.to_date, r.days, r.status])]} /></div>} />
       <div className="grid gap-3 px-4 pb-4 sm:grid-cols-3">
-        <Stat label={t('pay.gross')} value={fmtMoney(lines.reduce((a, l) => a + Number(l.gross), 0), cur, lang)} />
-        <Stat label={t('pay.insurance')} value={fmtMoney(lines.reduce((a, l) => a + Number(l.insurance), 0), cur, lang)} tone="amber" />
-        <Stat label={t('pay.net')} value={fmtMoney(lines.reduce((a, l) => a + Number(l.net), 0), cur, lang)} tone="green" />
-      </div></Card>}
+        <Stat label={L('طلبات إجازة', 'Leave requests')} value={leaveReqs.length} />
+        <Stat label={L('أيام معتمدة', 'Approved days')} value={leaveReqs.filter((r) => r.status === 'approved').reduce((a, r) => a + Number(r.days || 0), 0)} tone="green" />
+        <Stat label={L('قيد الانتظار', 'Pending')} value={leaveReqs.filter((r) => r.status === 'pending').length} tone="amber" />
+      </div>
+      <Table head={[t('common.name'), t('common.reason'), t('common.from'), t('common.to'), t('common.days'), t('common.status')]}>
+        {leaveReqs.map((r) => <tr key={r.id} className="row-hover"><td className="td">{name(r.employee_id)}</td><td className="td">{r.title}</td><td className="td">{fmtDate(r.from_date, lang)}</td><td className="td">{fmtDate(r.to_date, lang)}</td><td className="td">{r.days}</td><td className="td">{t('common.' + r.status)}</td></tr>)}
+      </Table></Card>}
 
-    {tab === 'headcount' && <div className="grid gap-4 lg:grid-cols-2">
+    {tab === 'payroll' && <Card><CardHead title={L('تكلفة الرواتب', 'Payroll cost')} right={<div className="flex gap-2"><PrintBtn /><ExportBtn name="payroll-cost.csv" rows={[['Code', 'Employee', 'Department', 'Gross', 'Insurance', 'Tax', 'Net'], ...linesF.map((l) => [emps.find((e) => e.id === l.employee_id)?.code || '', name(l.employee_id), deptName(emps.find((e) => e.id === l.employee_id)?.department_id), l.gross, l.insurance, l.tax, l.net])]} /></div>} />
+      <div className="grid gap-3 px-4 pb-4 sm:grid-cols-4">
+        <Stat label={t('pay.gross')} value={fmtMoney(linesF.reduce((a, l) => a + Number(l.gross), 0), cur, lang)} />
+        <Stat label={t('pay.insurance')} value={fmtMoney(linesF.reduce((a, l) => a + Number(l.insurance), 0), cur, lang)} tone="amber" />
+        <Stat label={L('ضرايب', 'Tax')} value={fmtMoney(linesF.reduce((a, l) => a + Number(l.tax || 0), 0), cur, lang)} tone="cyan" />
+        <Stat label={t('pay.net')} value={fmtMoney(linesF.reduce((a, l) => a + Number(l.net), 0), cur, lang)} tone="green" />
+      </div>
+      <Table head={[t('common.name'), L('الإدارة', 'Department'), t('pay.gross'), t('pay.net')]}>
+        {linesF.slice(0, 60).map((l) => <tr key={l.id} className="row-hover"><td className="td">{name(l.employee_id)}</td><td className="td">{deptName(emps.find((e) => e.id === l.employee_id)?.department_id)}</td><td className="td">{fmtMoney(Number(l.gross), cur, lang)}</td><td className="td">{fmtMoney(Number(l.net), cur, lang)}</td></tr>)}
+      </Table></Card>}
+
+    {tab === 'absence' && <Card><CardHead title={L('الغياب والتأخير', 'Absence & lateness')} right={<div className="flex gap-2"><PrintBtn /><ExportBtn name="absence-lateness.csv" rows={[['Employee', 'Department', 'Absent days', 'Late days', 'Late minutes'], ...scope.map((e) => [name(e.id), deptName(e.department_id), attF.filter((a) => a.employee_id === e.id && a.status === 'absent').length, attF.filter((a) => a.employee_id === e.id && ((a.late_minutes || 0) > 0 || a.status === 'late')).length, attF.filter((a) => a.employee_id === e.id).reduce((x, a) => x + (a.late_minutes || 0), 0)])]} /></div>} />
+      <div className="grid gap-3 px-4 pb-4 sm:grid-cols-3">
+        <Stat label={L('أيام غياب', 'Absent days')} value={absences.length} tone="rose" />
+        <Stat label={L('مرات تأخير', 'Late days')} value={lates.length} tone="amber" />
+        <Stat label={L('دقايق تأخير', 'Late minutes')} value={attF.reduce((x, a) => x + (a.late_minutes || 0), 0)} tone="cyan" />
+      </div>
+      <Table head={[t('common.name'), L('الإدارة', 'Department'), L('غياب', 'Absent'), L('تأخير', 'Late'), L('دقايق', 'Minutes')]}>
+        {scope.map((e) => { const rows = attF.filter((a) => a.employee_id === e.id); const ab = rows.filter((a) => a.status === 'absent').length; const la = rows.filter((a) => (a.late_minutes || 0) > 0 || a.status === 'late').length; return <tr key={e.id} className="row-hover"><td className="td">{name(e.id)}</td><td className="td">{deptName(e.department_id)}</td><td className="td">{ab}</td><td className="td">{la}</td><td className="td">{rows.reduce((x, a) => x + (a.late_minutes || 0), 0)}</td></tr> })}
+      </Table></Card>}
+
+    {tab === 'turnover' && <div className="grid gap-4 lg:grid-cols-2">
+      <Card><CardHead title={L('دوران الموظفين', 'Turnover')} right={<div className="flex gap-2"><PrintBtn /><ExportBtn name="turnover.csv" rows={[['Employee', 'Code', 'Department', 'Status', 'Join date'], ...terminated.map((e) => [name(e.id), e.code, deptName(e.department_id), e.status, e.join_date])]} /></div>} />
+        <div className="grid grid-cols-2 gap-3 px-4 pb-4">
+          <Stat label={L('إجمالي', 'Headcount')} value={scope.length} />
+          <Stat label={L('منتهي الخدمة', 'Left')} value={terminated.length} tone="rose" />
+          <Stat label={L('نسبة الدوران', 'Turnover rate')} value={`${scope.length ? Math.round((terminated.length / scope.length) * 100) : 0}%`} tone="amber" />
+          <Stat label={t('common.active')} value={scope.filter((e) => e.status === 'active').length} tone="green" />
+        </div>
+        <p className="px-4 pb-4 text-[11px] text-slate-500">{L('النسبة محسوبة على الموظفين اللي حالتهم "منتهي الخدمة" أو "مؤرشف" مقسومة على إجمالي الموظفين في النطاق المختار.', 'Rate = employees marked terminated or archived ÷ total employees in scope.')}</p>
+      </Card>
       <Card><CardHead title={t('dash.headcountByDept')} /><div className="px-4 pb-4"><BarChart data={byDept} /></div></Card>
-      <Card><CardHead title={t('rep.headcount')} /><div className="grid grid-cols-2 gap-3 px-4 pb-4">
-        <Stat label={t('common.active')} value={emps.filter((e) => e.status === 'active').length} tone="green" />
-        <Stat label={t('common.probation')} value={emps.filter((e) => e.status === 'probation').length} tone="amber" />
-        <Stat label={t('att.onLeave')} value={emps.filter((e) => e.status === 'on_leave').length} tone="cyan" />
-        <Stat label={t('common.total')} value={emps.length} />
-      </div></Card></div>}
+    </div>}
+
+    {tab === 'department' && <Card><CardHead title={L('تقرير لكل إدارة', 'Report by department')} right={<div className="flex gap-2"><PrintBtn /><ExportBtn name="by-department.csv" rows={[['Department', 'Employees', 'Present days', 'Absent days', 'Late days', 'Leave days', 'Payroll net'], ...deps.map((d) => { const staff = emps.filter((e) => e.department_id === d.id); const sids = new Set(staff.map((e) => e.id)); const ar = att.filter((a) => sids.has(a.employee_id)); return [pick(d, 'name', lang), staff.length, ar.filter((a) => ['present', 'late', 'remote'].includes(a.status)).length, ar.filter((a) => a.status === 'absent').length, ar.filter((a) => (a.late_minutes || 0) > 0 || a.status === 'late').length, reqs.filter((r) => r.type === 'leave' && sids.has(r.employee_id)).reduce((x, r) => x + Number(r.days || 0), 0), lines.filter((l) => sids.has(l.employee_id)).reduce((x, l) => x + Number(l.net), 0)] })]} /></div>} />
+      <Table head={[L('الإدارة', 'Department'), L('موظفين', 'Employees'), L('حضور', 'Present'), L('غياب', 'Absent'), L('تأخير', 'Late'), L('إجازات (يوم)', 'Leave days'), L('صافي الرواتب', 'Payroll net')]}>
+        {deps.map((d) => { const staff = emps.filter((e) => e.department_id === d.id); const sids = new Set(staff.map((e) => e.id)); const ar = att.filter((a) => sids.has(a.employee_id)); const net = lines.filter((l) => sids.has(l.employee_id)).reduce((x, l) => x + Number(l.net), 0); return <tr key={d.id} className="row-hover">
+          <td className="td font-semibold">{pick(d, 'name', lang)}</td><td className="td">{staff.length}</td>
+          <td className="td">{ar.filter((a) => ['present', 'late', 'remote'].includes(a.status)).length}</td>
+          <td className="td">{ar.filter((a) => a.status === 'absent').length}</td>
+          <td className="td">{ar.filter((a) => (a.late_minutes || 0) > 0 || a.status === 'late').length}</td>
+          <td className="td">{reqs.filter((r) => r.type === 'leave' && sids.has(r.employee_id)).reduce((x, r) => x + Number(r.days || 0), 0)}</td>
+          <td className="td">{fmtMoney(net, cur, lang)}</td></tr> })}
+      </Table></Card>}
   </div>
 }
