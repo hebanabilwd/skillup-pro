@@ -12,7 +12,7 @@ export default function Platform({ tab }: { tab: string }) {
   const [admin, setAdmin] = useState<any>({ full_name: '', email: '', password: '' }); const [created, setCreated] = useState<any>(null); const [busy, setBusy] = useState(false)
   const [admins, setAdmins] = useState<any[]>([]); const [reset, setReset] = useState<any>(null); const [editEmail, setEditEmail] = useState<any>(null)
 
-  const adminRow = (tid: string) => admins.find((a) => a.tenant_id === tid)
+  const adminRow = (tid: string) => admins.filter((a) => a.tenant_id === tid).sort((a, b) => (a.role_name === 'Company Owner' ? -1 : 0) - (b.role_name === 'Company Owner' ? -1 : 0))[0]
   const genPassword = () => { const set = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#%*-_'; const a = new Uint32Array(20); crypto.getRandomValues(a); return 'Tmp' + Array.from(a).map((n) => set[n % set.length]).join('') }
   const doReset = async (tn: any) => {
     const a = adminRow(tn.id)
@@ -38,7 +38,7 @@ export default function Platform({ tab }: { tab: string }) {
       supabase.from('tenants').select('*').order('created_at', { ascending: false }),
       supabase.from('plans').select('*').order('employee_limit'),
       supabase.rpc('platform_headcount'),
-      supabase.rpc('platform_admins'),
+      supabase.rpc('platform_company_admins'),
       supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(100),
     ])
     const map: Record<string, number> = {}
