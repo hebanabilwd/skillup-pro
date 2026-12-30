@@ -126,10 +126,9 @@ export async function downloadPdf(d: DailyReportInput): Promise<number> {
   return pages
 }
 
-export async function openPdf(d: DailyReportInput) {
+export async function openPdf(d: DailyReportInput): Promise<string> {
   const { pdf } = await buildPdf(d)
-  const url = pdf.output('bloburl')
-  window.location.assign(String(url))
+  return String(pdf.output('bloburl'))
 }
 
 export function downloadXlsx(d: DailyReportInput) {

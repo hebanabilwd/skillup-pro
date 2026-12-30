@@ -15,7 +15,7 @@ export default function Reports() {
   const [to, setTo] = useState(iso(now))
   const [dept, setDept] = useState('')
   const [tab, setTab] = useState('attendance'); const [loading, setLoading] = useState(true)
-  const [day, setDay] = useState(iso(new Date())); const [who, setWho] = useState(''); const [busy, setBusy] = useState(false); const [pdfInfo, setPdfInfo] = useState('')
+  const [day, setDay] = useState(iso(new Date())); const [who, setWho] = useState(''); const [busy, setBusy] = useState(false); const [pdfInfo, setPdfInfo] = useState(''); const [pdfUrl, setPdfUrl] = useState('')
   const [tasks, setTasks] = useState<any[]>([])
   const [emps, setEmps] = useState<any[]>([]); const [att, setAtt] = useState<any[]>([]); const [reqs, setReqs] = useState<any[]>([])
   const [lines, setLines] = useState<any[]>([]); const [deps, setDeps] = useState<any[]>([])
@@ -121,6 +121,16 @@ export default function Reports() {
       <p className="ms-auto text-[11px] text-slate-500">{scope.length} {L('موظف', 'employees')}</p>
     </div></Card>
 
+    {pdfUrl && <div className="fixed inset-0 z-50 flex flex-col bg-navy-900/70 p-4" onClick={() => setPdfUrl('')}>
+      <div className="mx-auto flex h-full w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-white" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2">
+          <p className="text-sm font-extrabold">{L('معاينة الـ PDF', 'PDF preview')}</p>
+          <button onClick={() => setPdfUrl('')} className="btn-ghost px-2 py-1 text-xs">✕</button>
+        </div>
+        <iframe title="pdf" src={pdfUrl} className="h-full w-full" />
+      </div>
+    </div>}
+
     {tab === 'daily' && <Card><CardHead title={L('تقارير PDF و Excel', 'PDF & Excel reports')} sub={L('موظف واحد أو كل الموظفين · يوم واحد أو فترة كاملة · بلوجو الشركة وألوانها', 'One employee or everyone · a single day or a full period · with the company logo and colours')} />
       <div className="flex flex-wrap items-end gap-3 px-4 pb-3">
         <div><label className="mb-1 block text-[11px] font-bold text-slate-500">{L('من', 'From')}</label><input type="date" className="input w-auto" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
@@ -130,7 +140,7 @@ export default function Reports() {
         <button onClick={() => { setFrom(iso(new Date())); setTo(iso(new Date())) }} className="btn-ghost text-[11px]">{L('يوم واحد', 'One day')}</button>
         <button onClick={() => { const n = new Date(); setFrom(iso(new Date(n.getFullYear(), n.getMonth(), 1))); setTo(iso(n)) }} className="btn-ghost text-[11px]">{L('هذا الشهر', 'This month')}</button>
         <button onClick={doPdf} disabled={busy} className="btn-primary text-xs"><FileIcon size={14} />{busy ? L('جاري التحضير...', 'Preparing...') : 'PDF'}</button>
-        <button onClick={() => { setBusy(true); openPdf(dailyInput()).finally(() => setBusy(false)) }} disabled={busy} className="btn-outline text-xs"><FileIcon size={14} />{L('معاينة PDF', 'Preview PDF')}</button>
+        <button onClick={() => { setBusy(true); openPdf(dailyInput()).then((u) => setPdfUrl(u)).finally(() => setBusy(false)) }} disabled={busy} className="btn-outline text-xs"><FileIcon size={14} />{L('معاينة PDF', 'Preview PDF')}</button>
         <button onClick={doXlsx} className="btn-outline text-xs"><FileSpreadsheet size={14} />Excel (.xlsx)</button>
         {pdfInfo && <span className="rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/10">{pdfInfo}</span>}
       </div>
