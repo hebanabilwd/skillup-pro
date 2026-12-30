@@ -4,7 +4,8 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useI18n, pick } from '../lib/i18n'
 import { Card, Badge, statusTone, Modal, Field, Input, Select, Avatar, Spinner, useToast, fmtDate, downloadCSV, Table } from '../components/ui'
-import { Plus, Search, Download, Users } from 'lucide-react'
+import { Plus, Search, Download, Users, Upload } from 'lucide-react'
+import ImportEmployees from '../components/ImportEmployees'
 
 const blank = { code: '', first_name: '', last_name: '', first_name_ar: '', last_name_ar: '', email: '', phone: '', department_id: '', branch_id: '', job_title: '', manager_id: '', join_date: new Date().toISOString().slice(0, 10), employment_type: 'full_time', status: 'active', basic_salary: 0, housing_allowance: 0, transport_allowance: 0 }
 
@@ -14,7 +15,7 @@ export default function Employees() {
   const toast = useToast()
   const [rows, setRows] = useState<any[]>([]); const [deps, setDeps] = useState<any[]>([]); const [branches, setBranches] = useState<any[]>([])
   const [q, setQ] = useState(''); const [dep, setDep] = useState(''); const [st, setSt] = useState('')
-  const [loading, setLoading] = useState(true); const [open, setOpen] = useState(false); const [form, setForm] = useState<any>(blank); const [busy, setBusy] = useState(false)
+  const [loading, setLoading] = useState(true); const [open, setOpen] = useState(false); const [form, setForm] = useState<any>(blank); const [busy, setBusy] = useState(false); const [imp, setImp] = useState(false)
 
   const load = async () => {
     const [e, d, b] = await Promise.all([
@@ -52,6 +53,7 @@ export default function Employees() {
       <div><h1 className="text-xl font-extrabold tracking-tight">{t('nav.employees')}</h1><p className="text-xs text-slate-500">{filtered.length} {lang === 'ar' ? 'موظف' : 'employees'}</p></div>
       <div className="flex gap-2">
         <button onClick={exportCsv} className="btn-outline text-xs"><Download size={14} />{t('common.export')}</button>
+        {can('employees.manage') && <button onClick={() => setImp(true)} className="btn-outline text-xs"><Upload size={14} />{lang === 'ar' ? 'استيراد' : 'Import'}</button>}
         {can('employees.manage') && <button onClick={() => setOpen(true)} className="btn-primary text-xs"><Plus size={14} />{t('emp.add')}</button>}
       </div>
     </div>
@@ -101,5 +103,6 @@ export default function Employees() {
         <button className="btn-primary text-xs" disabled={busy || !form.code || !form.first_name || !form.last_name} onClick={save}>{busy ? t('common.loading') : t('common.save')}</button>
       </div>
     </Modal>
+    <ImportEmployees open={imp} onClose={() => setImp(false)} deps={deps} existingCodes={rows.map((r) => r.code)} onDone={load} />
   </div>
 }

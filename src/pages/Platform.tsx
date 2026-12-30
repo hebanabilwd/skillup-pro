@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, SUPABASE_URL, SUPABASE_KEY } from '../lib/supabase'
+import { createClient } from '@supabase/supabase-js'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
 import { Card, CardHead, Stat, Spinner, Table, Badge, statusTone, fmtDate, fmtMoney, useToast, Modal, Field, Input, Select, BarChart, Donut, downloadCSV } from '../components/ui'
@@ -8,6 +9,7 @@ export default function Platform({ tab }: { tab: string }) {
   const { lang, profile } = useAuth(); const { t } = useI18n(); const toast = useToast()
   const [tenants, setTenants] = useState<any[]>([]); const [plans, setPlans] = useState<any[]>([]); const [counts, setCounts] = useState<Record<string, number>>({}); const [logs, setLogs] = useState<any[]>([]); const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState(false); const [f, setF] = useState<any>({ name: '', code: '', industry: 'Technology', plan_id: '', status: 'trial' })
+  const [admin, setAdmin] = useState<any>({ full_name: '', email: '', password: '' }); const [created, setCreated] = useState<any>(null); const [busy, setBusy] = useState(false)
 
   const load = async () => {
     const [te, pl, hc, lg] = await Promise.all([
@@ -28,10 +30,34 @@ export default function Platform({ tab }: { tab: string }) {
     await supabase.from('audit_logs').insert({ tenant_id: tn.id, actor_id: profile.id, actor_name: profile.full_name, action: 'tenant.' + status, entity: 'tenants', entity_id: tn.id, detail: `${tn.name} → ${status}` })
     toast(t('common.saved')); load()
   }
+  const ROLE_SEED = [
+    ['company_owner','Company Owner','مالك الشركة',['*']],
+    ['hr_director','HR Director','مدير الموارد البشرية',['dashboard.view','employees.view','employees.manage','attendance.view','attendance.manage','leave.view','leave.manage','leave.approve','requests.view','requests.approve','payroll.view','recruitment.view','recruitment.manage','performance.view','performance.manage','training.view','training.manage','tasks.view','tasks.manage','documents.view','documents.manage','reports.view','announcements.view','announcements.manage','org.view','org.manage','settings.view','audit.view']],
+    ['hr_manager','HR Manager','مدير شؤون الموظفين',['dashboard.view','employees.view','employees.manage','attendance.view','attendance.manage','leave.view','leave.approve','requests.view','requests.approve','recruitment.view','recruitment.manage','performance.view','training.view','tasks.view','documents.view','documents.manage','reports.view','announcements.view','announcements.manage','org.view']],
+    ['finance_manager','Finance Manager','مدير الشؤون المالية',['dashboard.view','employees.view','attendance.view','leave.view','payroll.view','payroll.manage','reports.view','requests.view','tasks.view','org.view']],
+    ['department_manager','Department Manager','مدير إدارة',['dashboard.view','employees.view','attendance.view','leave.view','leave.approve','requests.view','requests.approve','performance.view','performance.manage','training.view','tasks.view','tasks.manage','documents.view','reports.view','announcements.view','org.view']],
+    ['executive','Executive (view only)','مدير عام — اطلاع فقط',['dashboard.view','employees.view','attendance.view','leave.view','requests.view','payroll.view','recruitment.view','performance.view','training.view','tasks.view','documents.view','reports.view','announcements.view','org.view','audit.view','settings.view']],
+    ['employee','Employee','موظف',['dashboard.view','attendance.view','leave.view','requests.view','documents.view','tasks.view','announcements.view']],
+  ]
   const addCompany = async () => {
-    const { error } = await supabase.from('tenants').insert({ ...f, plan_id: f.plan_id || plans[0]?.id, subscription_start: new Date().toISOString().slice(0, 10), subscription_end: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), settings: {} })
-    if (error) return toast(error.message, 'err')
-    toast(t('common.saved')); setOpen(false); load()
+    if (!f.name || !f.code) return toast('Company name and code are required', 'err')
+    if (!admin.email || !admin.password || !admin.full_name) return toast('Admin name, email and password are required', 'err')
+    setBusy(true)
+    const { data: tn, error } = await supabase.from('tenants').insert({ ...f, plan_id: f.plan_id || plans[0]?.id, subscription_start: new Date().toISOString().slice(0, 10), subscription_end: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), settings: {} }).select().single()
+    if (error) { setBusy(false); return toast(error.message, 'err') }
+    // default roles for the new tenant
+    await supabase.from('roles').insert(ROLE_SEED.map(([key, en, ar, perms]: any) => ({ tenant_id: tn.id, key, name_en: en, name_ar: ar, permissions: perms, is_system: true })))
+    const { data: roleRow } = await supabase.from('roles').select('id').eq('tenant_id', tn.id).eq('key', 'company_owner').maybeSingle()
+    // create the admin's sign-in without touching this session
+    const tmp = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: 'provision-' + tn.id } })
+    const { data: up, error: upErr } = await tmp.auth.signUp({ email: admin.email.trim(), password: admin.password })
+    if (upErr || !up.user) { setBusy(false); return toast(upErr?.message || 'Could not create the admin account', 'err') }
+    const { error: pErr } = await supabase.from('profiles').insert({ id: up.user.id, tenant_id: tn.id, role_id: roleRow?.id, full_name: admin.full_name, email: admin.email.trim(), lang: 'en' })
+    if (pErr) { setBusy(false); return toast(pErr.message, 'err') }
+    await supabase.from('audit_logs').insert({ tenant_id: tn.id, actor_id: profile.id, actor_name: profile.full_name, action: 'tenant.created', entity: 'tenants', entity_id: tn.id, detail: `${tn.name} with admin ${admin.email}` })
+    setBusy(false); setCreated({ company: tn.name, code: tn.code, email: admin.email.trim(), password: admin.password })
+    setAdmin({ full_name: '', email: '', password: '' }); setF({ name: '', code: '', industry: 'Technology', plan_id: '', status: 'trial' })
+    load()
   }
   if (loading) return <Spinner />
   const active = tenants.filter((x) => x.status === 'active').length
@@ -98,13 +124,35 @@ export default function Platform({ tab }: { tab: string }) {
           <td className="td"><Badge tone="blue">{l.action}</Badge></td><td className="td text-slate-500">{l.detail}</td></tr>)}
       </Table></Card>}
 
+    {created && <div className="fixed inset-0 z-50 grid place-items-center bg-navy-900/60 p-4">
+      <div className="card w-full max-w-md p-5">
+        <p className="text-sm font-extrabold">{lang === 'ar' ? 'الشركة وحساب الأدمن جاهزين' : 'Company and admin account created'}</p>
+        <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3 text-sm dark:bg-white/5">
+          <div className="flex justify-between"><span className="text-slate-500">{lang === 'ar' ? 'الشركة' : 'Company'}</span><span className="font-bold">{created.company} ({created.code})</span></div>
+          <div className="flex justify-between"><span className="text-slate-500">{lang === 'ar' ? 'البريد' : 'Email'}</span><span className="font-mono text-xs font-bold">{created.email}</span></div>
+          <div className="flex justify-between"><span className="text-slate-500">{lang === 'ar' ? 'كلمة المرور' : 'Password'}</span><span className="font-mono text-xs font-bold">{created.password}</span></div>
+          <div className="flex justify-between"><span className="text-slate-500">{lang === 'ar' ? 'الدور' : 'Role'}</span><span className="font-bold">{lang === 'ar' ? 'مالك الشركة' : 'Company Owner'}</span></div>
+        </div>
+        <p className="mt-2 text-[11px] text-slate-400">{lang === 'ar' ? 'الأدمن يدخل من نفس رابط المنصة ويشوف شركته بس.' : 'The admin signs in from the same link and sees only their company.'}</p>
+        <div className="mt-3 flex justify-end gap-2"><button className="btn-outline text-xs" onClick={() => { navigator.clipboard?.writeText(`Email: ${created.email}\nPassword: ${created.password}\nLogin: https://hebanabilwd.github.io/skillup-pro/`); toast('Copied') }}>{lang === 'ar' ? 'نسخ' : 'Copy'}</button>
+          <button className="btn-primary text-xs" onClick={() => setCreated(null)}>{t('common.close')}</button></div>
+      </div>
+    </div>}
     <Modal open={open} onClose={() => setOpen(false)} title={t('plat.newCompany')}>
       <div className="space-y-3">
         <Field label="Company name"><Input value={f.name} onChange={(e: any) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label="Code"><Input value={f.code} onChange={(e: any) => setF({ ...f, code: e.target.value.toUpperCase() })} placeholder="ACME" /></Field>
         <Field label="Industry"><Input value={f.industry} onChange={(e: any) => setF({ ...f, industry: e.target.value })} /></Field>
         <Field label={t('plat.plan')}><Select value={f.plan_id} onChange={(e: any) => setF({ ...f, plan_id: e.target.value })} options={plans.map((p) => ({ value: p.id, label: p.name }))} /></Field>
-        <div className="flex justify-end gap-2"><button className="btn-outline text-xs" onClick={() => setOpen(false)}>{t('common.cancel')}</button><button className="btn-primary text-xs" onClick={addCompany}>{t('common.save')}</button></div>
+        <div className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">{lang === 'ar' ? 'حساب أدمن الشركة' : 'Company admin account'}</p>
+          <div className="space-y-2">
+            <Field label={lang === 'ar' ? 'الاسم' : 'Admin name'}><Input value={admin.full_name} onChange={(e: any) => setAdmin({ ...admin, full_name: e.target.value })} placeholder="Heba Nabil" /></Field>
+            <Field label={lang === 'ar' ? 'البريد الإلكتروني' : 'Admin email'}><Input type="email" value={admin.email} onChange={(e: any) => setAdmin({ ...admin, email: e.target.value })} placeholder="hr@company.com" /></Field>
+            <Field label={lang === 'ar' ? 'كلمة المرور' : 'Password'} hint={lang === 'ar' ? 'سلّمها للأدمن مع رابط الدخول' : 'Hand these credentials to the admin with the login link'}><Input value={admin.password} onChange={(e: any) => setAdmin({ ...admin, password: e.target.value })} placeholder="••••••••" /></Field>
+          </div>
+        </div>
+        <div className="flex justify-end gap-2"><button className="btn-outline text-xs" onClick={() => setOpen(false)}>{t('common.cancel')}</button><button className="btn-primary text-xs" disabled={busy} onClick={addCompany}>{busy ? t('common.loading') : t('common.save')}</button></div>
       </div>
     </Modal>
   </div>
