@@ -26,6 +26,7 @@ const dict: Record<string, [string, string]> = {
   'nav.org': ['Organization chart', 'الهيكل التنظيمي'],
   'nav.roles': ['Roles & permissions', 'الأدوار والصلاحيات'],
   'nav.audit': ['Audit log', 'سجل النشاط'],
+  'nav.logs': ['Audit log', 'سجل النشاط'],
   'nav.settings': ['Settings', 'الإعدادات'],
   'nav.platform': ['Platform', 'المنصة'],
   'nav.companies': ['Companies', 'الشركات'],
