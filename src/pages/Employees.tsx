@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { useRealtime } from '../lib/realtime'
 import { useI18n, pick } from '../lib/i18n'
 import { Card, Badge, statusTone, Modal, Field, Input, Select, Avatar, Spinner, useToast, fmtDate, downloadCSV, Table } from '../components/ui'
 import { Plus, Search, Download, Users, Upload } from 'lucide-react'
@@ -26,6 +27,7 @@ export default function Employees() {
     setRows(e.data || []); setDeps(d.data || []); setBranches(b.data || []); setLoading(false)
   }
   useEffect(() => { load() }, [])
+  useRealtime(['employees'], load)
 
   const filtered = useMemo(() => rows.filter((r) => {
     const name = `${r.first_name} ${r.last_name} ${r.first_name_ar || ''} ${r.last_name_ar || ''} ${r.code} ${r.email || ''}`.toLowerCase()

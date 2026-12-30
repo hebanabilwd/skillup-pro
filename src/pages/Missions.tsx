@@ -1,9 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { useRealtime } from '../lib/realtime'
 import { useI18n } from '../lib/i18n'
 import { Card, CardHead, Spinner, Table, Badge, statusTone, Field, Input, useToast, fmtDate, Modal } from '../components/ui'
-import { MapPin, Play, Square, Send, Check, X, Camera, Navigation, AlertTriangle } from 'lucide-react'
+import { MapPin, Play, Square, Send, Check, X, Camera, Navigation, AlertTriangle, Clock, Route } from 'lucide-react'
 import { notify } from '../lib/notify'
 
 type Pt = { lat: number; lon: number; accuracy?: number; at: number }
@@ -13,65 +16,116 @@ const haversine = (a: Pt, b: Pt) => {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin(dLon / 2) ** 2
   return 2 * R * Math.asin(Math.sqrt(h))
 }
+const sumDistance = (pts: Pt[]) => pts.reduce((acc, p, i) => (i === 0 ? 0 : acc + haversine(pts[i - 1], p)), 0)
+// a stop = two consecutive fixes more than 3 minutes apart that moved less than 120 m
+const countStops = (pts: Pt[]) => pts.reduce((acc, p, i) => {
+  if (i === 0) return 0
+  const gapMin = (p.at - pts[i - 1].at) / 60000
+  return acc + (gapMin >= 3 && haversine(pts[i - 1], p) < 0.12 ? 1 : 0)
+}, 0)
+
+function RouteMap({ points, height = 240 }: { points: Pt[]; height?: number }) {
+  const box = useRef<HTMLDivElement | null>(null)
+  const map = useRef<any>(null)
+  useEffect(() => {
+    if (!box.current) return
+    if (!map.current) {
+      map.current = L.map(box.current, { zoomControl: true, scrollWheelZoom: false })
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map.current)
+    }
+    const m = map.current
+    m.eachLayer((l: any) => { if (l instanceof L.Polyline || l instanceof L.CircleMarker) m.removeLayer(l) })
+    if (!points.length) { m.setView([30.0444, 31.2357], 11); setTimeout(() => m.invalidateSize(), 80); return }
+    const line = points.map((p) => [p.lat, p.lon] as [number, number])
+    L.polyline(line, { color: '#2563EB', weight: 4 }).addTo(m)
+    L.circleMarker(line[0], { radius: 7, color: '#16A34A', fillColor: '#16A34A', fillOpacity: 1 }).addTo(m)
+    if (line.length > 1) L.circleMarker(line[line.length - 1], { radius: 7, color: '#DC2626', fillColor: '#DC2626', fillOpacity: 1 }).addTo(m)
+    m.fitBounds(L.latLngBounds(line).pad(0.25))
+    setTimeout(() => m.invalidateSize(), 80)
+  }, [points])
+  useEffect(() => () => { if (map.current) { map.current.remove(); map.current = null } }, [])
+  return <div ref={box} style={{ height }} className="w-full overflow-hidden rounded-xl border border-slate-200 dark:border-white/10" />
+}
 
 export default function Missions() {
   const { tenant, profile, lang, can } = useAuth()
   const { t } = useI18n()
   const toast = useToast()
-  const L = (ar: string, en: string) => (lang === 'ar' ? ar : en)
+  const L10 = (ar: string, en: string) => (lang === 'ar' ? ar : en)
   const [rows, setRows] = useState<any[] | null>(null)
   const [emps, setEmps] = useState<any[]>([])
   const [myEmp, setMyEmp] = useState<string>('')
-  const [open, setOpen] = useState(false)
-  const [f, setF] = useState<any>({ destination: '', purpose: '', employee_id: '' })
+  const [f, setF] = useState<any>({ client_name: '', place_address: '', starts_planned: '', transport: 'self', driver_name: '', purpose: '', advance: '', employee_id: '' })
   const [active, setActive] = useState<any>(null)
   const [tracking, setTracking] = useState(false)
   const [points, setPoints] = useState<Pt[]>([])
-  const [distance, setDistance] = useState(0)
   const [gpsError, setGpsError] = useState('')
   const watchRef = useRef<number | null>(null)
   const lastSave = useRef<number>(0)
   const [reportFor, setReportFor] = useState<any>(null)
   const [rep, setRep] = useState<any>({ expenses: '', notes: '', files: [] as File[] })
+  const [detail, setDetail] = useState<any>(null)
+  const [detailPts, setDetailPts] = useState<Pt[]>([])
+  const [rejectFor, setRejectFor] = useState<any>(null)
+  const [rejectNote, setRejectNote] = useState('')
   const [busy, setBusy] = useState(false); const [formError, setFormError] = useState('')
+
+  const canManage = can('employees.manage')
+  const canApprove = canManage || can('leave.approve')
 
   const load = async () => {
     const [m, e] = await Promise.all([
-      supabase.from('missions').select('*').order('created_at', { ascending: false }).limit(100),
+      supabase.from('missions').select('*').order('created_at', { ascending: false }).limit(200),
       supabase.from('employees').select('id,code,first_name,last_name').order('code'),
     ])
     setRows(m.data || []); setEmps(e.data || [])
+    const mine = (m.data || []).find((x: any) => x.employee_id === (profile?.employee_id || myEmp) && x.status === 'active')
+    setActive(mine || null)
   }
-  useEffect(() => {
-    load()
-    if (profile?.employee_id) setMyEmp(profile.employee_id)
-  }, [profile])
+  useEffect(() => { load(); if (profile?.employee_id) setMyEmp(profile.employee_id) }, [profile])
+  useRealtime(['missions','mission_points'], load)
 
   const empName = (id: string) => { const e = emps.find((x) => x.id === id); return e ? `${e.first_name} ${e.last_name}`.trim() : '—' }
+  const statusLabel = (s: string) => ({
+    draft: L10('مسودة', 'Draft'), active: L10('شغالة', 'Running'), submitted: L10('مرسلة للموافقة', 'Submitted'),
+    approved: L10('موافَق عليها', 'Approved'), rejected: L10('مرفوضة', 'Rejected'),
+  } as any)[s] || s
 
-  const start = async () => {
+  const myActiveElsewhere = (rows || []).find((m) => m.employee_id === myEmp && m.status === 'active')
+
+  const createMission = async (startNow: boolean) => {
     const empId = f.employee_id || myEmp
-    if (!empId) return toast(L('الموظف مش مربوط بحساب — اختار الموظف', 'This account is not linked to an employee — pick one'), 'err')
-    if (!f.destination) return toast(L('اكتب الوجهة', 'Enter the destination'), 'err')
-    const { error } = await supabase.from('missions').insert({ tenant_id: tenant.id, employee_id: empId, destination: f.destination, purpose: f.purpose, status: 'active', created_by: profile.id })
+    if (!empId) return toast(L10('الحساب مش مربوط بموظف', 'This account is not linked to an employee'), 'err')
+    if (startNow && myActiveElsewhere) return toast(L10('عندك مأمورية شغالة بالفعل — أنهيها الأول', 'You already have a running mission — end it first'), 'err')
+    const destination = f.destination?.trim() || `${L10('مأمورية', 'Mission')} ${new Date().toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB')}`
+    setBusy(true)
+    const { error } = await supabase.from('missions').insert({
+      tenant_id: tenant.id, employee_id: empId, destination, purpose: f.purpose || null,
+      client_name: f.client_name || null, place_address: f.place_address || null,
+      starts_planned: f.starts_planned ? new Date(f.starts_planned).toISOString() : null,
+      transport: f.transport || 'self', driver_name: f.transport === 'driver' ? (f.driver_name || null) : null,
+      advance_expenses: Number(f.advance || 0), status: startNow ? 'active' : 'draft',
+      started_at: startNow ? new Date().toISOString() : null, created_by: profile.id,
+    })
+    setBusy(false)
     if (error) { setFormError(error.message); return toast(error.message, 'err') }
-    const { data: created } = await supabase.from('missions').select('*').eq('employee_id', empId).eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle()
-    await supabase.from('audit_logs').insert({ tenant_id: tenant.id, actor_id: profile.id, actor_name: profile.full_name, action: 'mission.started', entity: 'missions', entity_id: created?.id || null, detail: f.destination })
-    setOpen(false); setFormError(''); setActive(created || null); setF({ destination: '', purpose: '', employee_id: '' })
-    if (created) beginTracking(created.id)
+    const { data: created } = await supabase.from('missions').select('*').eq('employee_id', empId).order('created_at', { ascending: false }).limit(1).maybeSingle()
+    await supabase.from('audit_logs').insert({ tenant_id: tenant.id, actor_id: profile.id, actor_name: profile.full_name, action: startNow ? 'mission.started' : 'mission.drafted', entity: 'missions', entity_id: created?.id || null, detail: destination })
+    setFormError(''); setF({ client_name: '', place_address: '', starts_planned: '', transport: 'self', driver_name: '', purpose: '', advance: '', employee_id: '' })
+    if (startNow && created) { setActive(created); beginTracking(created.id) }
     load()
   }
 
   const beginTracking = (missionId: string) => {
-    if (!('geolocation' in navigator)) { setGpsError(L('المتصفح لا يدعم تحديد الموقع', 'This browser has no geolocation')); return }
+    if (!('geolocation' in navigator)) { setGpsError(L10('المتصفح لا يدعم تحديد الموقع', 'This browser has no geolocation')); return }
     setTracking(true); setGpsError('')
     let prev: Pt | null = null
     watchRef.current = navigator.geolocation.watchPosition(
       (pos) => {
         const p: Pt = { lat: pos.coords.latitude, lon: pos.coords.longitude, accuracy: pos.coords.accuracy, at: Date.now() }
+        prev = p
         setPoints((old) => {
-          if (prev) { const d = haversine(prev!, p); if (d > 0.01) setDistance((x) => x + d) }
-          prev = p
+          if (old.length === 0) supabase.from('missions').update({ start_lat: p.lat, start_lon: p.lon }).eq('id', missionId).then(() => {})
           return [...old, p]
         })
         if (Date.now() - lastSave.current > 20000) {
@@ -79,16 +133,17 @@ export default function Missions() {
           supabase.from('mission_points').insert({ mission_id: missionId, tenant_id: tenant.id, lat: p.lat, lon: p.lon, accuracy: p.accuracy }).then(() => {})
         }
       },
-      (err) => { setGpsError(err.message || L('مرفوض الوصول للموقع', 'Location permission denied')); setTracking(false) },
+      (err) => { setGpsError(err.message || L10('مرفوض الوصول للموقع', 'Location permission denied')); setTracking(false) },
       { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }
     )
   }
-
   const stopTracking = () => {
     if (watchRef.current !== null) navigator.geolocation.clearWatch(watchRef.current)
     watchRef.current = null; setTracking(false)
   }
   useEffect(() => () => { if (watchRef.current !== null) navigator.geolocation.clearWatch(watchRef.current) }, [])
+
+  const endMission = () => { stopTracking(); setReportFor(active); setRep({ expenses: '', notes: '', files: [] }) }
 
   const submitReport = async () => {
     if (!reportFor) return
@@ -99,84 +154,172 @@ export default function Missions() {
       const { error } = await supabase.storage.from('mission-photos').upload(path, file, { contentType: file.type || 'image/jpeg' })
       if (!error) photos.push(path)
     }
+    const distance = sumDistance(points)
     const { error } = await supabase.from('missions').update({
-      ended_at: new Date().toISOString(), distance_km: Number(distance.toFixed(2)), expenses: Number(rep.expenses || 0),
-      notes: rep.notes, photos, status: 'submitted',
+      ended_at: new Date().toISOString(), distance_km: Number(distance.toFixed(2)),
+      expenses: Number(rep.expenses || 0), notes: rep.notes, photos, status: 'submitted',
     }).eq('id', reportFor.id)
     setBusy(false)
     if (error) return toast(error.message, 'err')
     await supabase.from('audit_logs').insert({ tenant_id: tenant.id, actor_id: profile.id, actor_name: profile.full_name, action: 'mission.submitted', entity: 'missions', entity_id: reportFor.id, detail: `${reportFor.destination} · ${distance.toFixed(1)} km · ${rep.expenses || 0}` })
     await notify({ tenantId: tenant.id, title: `Mission report ready: ${reportFor.destination}`, titleAr: `تقرير مأمورية جاهز: ${reportFor.destination}`, body: `${empName(reportFor.employee_id)} · ${distance.toFixed(1)} km`, kind: 'mission' })
-    setReportFor(null); setRep({ expenses: '', notes: '', files: [] }); setActive(null); setPoints([]); setDistance(0)
-    toast(L('اترفع للمدير للموافقة', 'Sent to the manager for approval')); load()
+    setReportFor(null); setRep({ expenses: '', notes: '', files: [] }); setActive(null); setPoints([])
+    toast(L10('اترفعت للمدير للموافقة', 'Sent to the manager for approval')); load()
   }
 
   const decide = async (m: any, status: 'approved' | 'rejected', note = '') => {
     const { error } = await supabase.from('missions').update({ status, manager_note: note, decided_by: profile.full_name, decided_at: new Date().toISOString() }).eq('id', m.id)
     if (error) return toast(error.message, 'err')
     await supabase.from('audit_logs').insert({ tenant_id: tenant.id, actor_id: profile.id, actor_name: profile.full_name, action: 'mission.' + status, entity: 'missions', entity_id: m.id, detail: m.destination })
-    toast(t('common.saved')); load()
+    const target = await supabase.from('profiles').select('id').eq('employee_id', m.employee_id).maybeSingle()
+    await notify({
+      tenantId: tenant.id, profileId: target.data?.id || null,
+      title: status === 'approved' ? `Mission approved: ${m.destination}` : `Mission rejected: ${m.destination}`,
+      titleAr: status === 'approved' ? `مأموريتك اتحققت: ${m.destination}` : `مأموريتك اترفضت: ${m.destination}`,
+      body: note || (status === 'approved' ? L10('تمت الموافقة', 'Approved') : L10('مرفوضة', 'Rejected')), kind: 'mission',
+    })
+    toast(t('common.saved')); setRejectFor(null); setRejectNote(''); setDetail(null); load()
+  }
+
+  const openDetail = async (m: any) => {
+    setDetail(m); setDetailPts([])
+    const { data } = await supabase.from('mission_points').select('lat,lon,accuracy,created_at').eq('mission_id', m.id).order('created_at').limit(2000)
+    setDetailPts((data || []).map((p: any) => ({ lat: p.lat, lon: p.lon, accuracy: p.accuracy, at: new Date(p.created_at).getTime() })))
+  }
+
+  const durationMin = (m: any) => {
+    if (!m?.started_at) return 0
+    const end = m.ended_at ? new Date(m.ended_at).getTime() : Date.now()
+    return Math.max(0, Math.round((end - new Date(m.started_at).getTime()) / 60000))
   }
 
   if (rows === null) return <Spinner />
   const mine = rows.filter((m) => m.employee_id === myEmp)
   const pending = rows.filter((m) => m.status === 'submitted')
-  const canManage = can('employees.manage')
+  const visible = canManage ? rows : mine
 
-  return <div className="space-y-4">
+  return <div className="space-y-4 pb-24">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-xl font-extrabold tracking-tight">{L('المأموريات', 'Field missions')}</h1>
-        <p className="text-xs text-slate-500">{L('مأمورية بوجهة ومسار وتقرير ومصاريف، وبتتقدم للمدير للموافقة', 'A mission with a route, a report and expenses, submitted to the manager for approval')}</p></div>
-      <button onClick={() => setOpen(true)} className="btn-primary text-xs"><MapPin size={14} />{L('مأمورية جديدة', 'New mission')}</button>
+      <div><h1 className="text-xl font-extrabold tracking-tight">{canManage ? L10('المأموريات', 'Field missions') : L10('مأمورياتي', 'My missions')}</h1>
+        <p className="text-xs text-slate-500">{canManage ? L10('مأموريات الموظفين: المسار، المدة، المصاريف، والموافقة', 'Employee missions: route, duration, expenses and approval') : L10('ابدأ مأمورية، سجّل مسارك، واكتب تقريرك وابعته للمدير', 'Start a mission, record your route, write your report and send it to your manager')}</p></div>
     </div>
 
-    <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-      <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-      <span>{L('تسجيل الموقع بيشتغل بس طول ما الصفحة مفتوحة وقدام المستخدم. التتبع في الخلفية (والتطبيق مقفول) محتاج تطبيق الموبايل، مش المتصفح.', 'Location tracking runs only while this page is open and in the foreground. Background tracking (app closed) needs the mobile app, not the browser.')}</span>
-    </div>
-
-    {active && <Card><CardHead title={L('مأمورية شغالة', 'Mission in progress')} sub={`${active.destination} · ${active.purpose || ''}`} right={<Badge tone={tracking ? 'green' : 'amber'}>{tracking ? L('بيتسجل', 'Recording') : L('واقف', 'Paused')}</Badge>} />
-      <div className="grid gap-3 px-4 pb-4 sm:grid-cols-3">
-        <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[10px] text-slate-500">{L('المسافة', 'Distance')}</p><p className="text-lg font-extrabold">{distance.toFixed(2)} km</p></div>
-        <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[10px] text-slate-500">{L('نقاط المسار', 'Route points')}</p><p className="text-lg font-extrabold">{points.length}</p></div>
-        <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[10px] text-slate-500">{L('آخر إشارة', 'Last fix')}</p><p className="text-xs font-bold">{points.length ? new Date(points[points.length - 1].at).toLocaleTimeString() : '—'}</p></div>
+    {!canManage && !active && <Card>
+      <CardHead title={L10('مأمورية جديدة', 'New mission')} sub={L10('املأ الوجهة والسبب والمصاريف المقدّمة، وبعدها اضغط ابدأ', 'Fill in destination, purpose and advance, then press start')} />
+      <div className="grid gap-3 px-4 pb-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label={L10('اسم الجهة / العميل', 'Client / site')}><Input value={f.client_name} onChange={(e: any) => setF({ ...f, client_name: e.target.value })} placeholder={L10('مثال: شركة النور', 'e.g. Al Nour Co.')} /></Field>
+        <Field label={L10('المكان (العنوان)', 'Place (address)')}><Input value={f.place_address} onChange={(e: any) => setF({ ...f, place_address: e.target.value })} placeholder={L10('مدينة نصر، عباس العقاد', 'Nasr City, Abbas El Akkad')} /></Field>
+        <Field label={L10('تاريخ ووقت البداية', 'Start date & time')}><Input type="datetime-local" value={f.starts_planned} onChange={(e: any) => setF({ ...f, starts_planned: e.target.value })} /></Field>
+        <Field label={L10('الذهاب', 'Transport')}><select className="input" value={f.transport} onChange={(e: any) => setF({ ...f, transport: e.target.value })}><option value="self">{L10('بالذاتي (عربيتي)', 'Own car')}</option><option value="driver">{L10('مع سائق', 'With a driver')}</option></select></Field>
+        {f.transport === 'driver' && <Field label={L10('اسم السائق', 'Driver name')}><Input value={f.driver_name} onChange={(e: any) => setF({ ...f, driver_name: e.target.value })} /></Field>}
+        <Field label={L10('سبب المأمورية', 'Purpose')}><Input value={f.purpose} onChange={(e: any) => setF({ ...f, purpose: e.target.value })} placeholder={L10('زيارة عميل', 'Client visit')} /></Field>
+        <Field label={L10('مصاريف مقدّمة', 'Advance expenses')}><Input type="number" value={f.advance} onChange={(e: any) => setF({ ...f, advance: e.target.value })} placeholder="0" /></Field>
+        <div className="flex items-end gap-2">
+          <button onClick={() => createMission(true)} disabled={busy} className="btn-primary flex-1 text-xs"><Navigation size={14} />{L10('ابدأ مأمورية', 'Start mission')}</button>
+          <button onClick={() => createMission(false)} disabled={busy} className="btn-outline text-xs">{L10('حفظ كمسودة', 'Save draft')}</button>
+        </div>
       </div>
-      {gpsError && <p className="px-4 pb-2 text-[11px] text-rose-600">{gpsError}</p>}
-      <div className="flex flex-wrap gap-2 px-4 pb-4">
-        {!tracking && <button onClick={() => beginTracking(active.id)} className="btn-primary text-xs"><Play size={14} />{L('ابدأ التسجيل', 'Start recording')}</button>}
-        {tracking && <button onClick={stopTracking} className="btn-outline text-xs"><Square size={14} />{L('إيقاف مؤقت', 'Pause')}</button>}
-        <button onClick={() => { stopTracking(); setReportFor(active) }} className="btn-outline text-xs"><Send size={14} />{L('إنهاء وكتابة التقرير', 'Finish & write the report')}</button>
+      {formError && <p className="px-4 pb-3 text-[11px] font-semibold text-rose-600">{formError}</p>}
+      {gpsError && <p className="px-4 pb-3 text-[11px] text-rose-600">{gpsError}</p>}
+    </Card>}
+
+    {canManage && <Card><CardHead title={L10('مأمورية جديدة لموظف', 'New mission for an employee')} right={<button onClick={() => createMission(true)} className="btn-primary text-xs"><MapPin size={14} />{L10('ابدأ مأمورية', 'Start mission')}</button>} />
+      <div className="grid gap-3 px-4 pb-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label={L10('الموظف', 'Employee')}><select className="input" value={f.employee_id} onChange={(e: any) => setF({ ...f, employee_id: e.target.value })}><option value="">{L10('أنا', 'Me')}</option>{emps.map((e) => <option key={e.id} value={e.id}>{e.first_name} {e.last_name}</option>)}</select></Field>
+        <Field label={L10('اسم الجهة / العميل', 'Client / site')}><Input value={f.client_name} onChange={(e: any) => setF({ ...f, client_name: e.target.value })} /></Field>
+        <Field label={L10('المكان (العنوان)', 'Place (address)')}><Input value={f.place_address} onChange={(e: any) => setF({ ...f, place_address: e.target.value })} /></Field>
+        <Field label={L10('سبب المأمورية', 'Purpose')}><Input value={f.purpose} onChange={(e: any) => setF({ ...f, purpose: e.target.value })} /></Field>
+        <Field label={L10('تاريخ ووقت البداية', 'Start date & time')}><Input type="datetime-local" value={f.starts_planned} onChange={(e: any) => setF({ ...f, starts_planned: e.target.value })} /></Field>
+        <Field label={L10('الذهاب', 'Transport')}><select className="input" value={f.transport} onChange={(e: any) => setF({ ...f, transport: e.target.value })}><option value="self">{L10('بالذاتي', 'Own car')}</option><option value="driver">{L10('مع سائق', 'With a driver')}</option></select></Field>
+        {f.transport === 'driver' && <Field label={L10('اسم السائق', 'Driver name')}><Input value={f.driver_name} onChange={(e: any) => setF({ ...f, driver_name: e.target.value })} /></Field>}
+        <Field label={L10('مصاريف مقدّمة', 'Advance expenses')}><Input type="number" value={f.advance} onChange={(e: any) => setF({ ...f, advance: e.target.value })} placeholder="0" /></Field>
       </div></Card>}
 
-    {canManage && pending.length > 0 && <Card><CardHead title={L('مستنية موافقتك', 'Waiting for your approval')} />
-      <Table head={[L('الموظف', 'Employee'), L('الوجهة', 'Destination'), L('المسافة', 'Distance'), L('المصاريف', 'Expenses'), L('ملاحظات', 'Notes'), '']}>
-        {pending.map((m) => <tr key={m.id} className="row-hover"><td className="td">{empName(m.employee_id)}</td><td className="td">{m.destination}</td><td className="td">{Number(m.distance_km).toFixed(1)} km</td><td className="td">{m.expenses || 0}</td><td className="td text-[11px] text-slate-500">{m.notes || '—'}</td>
-          <td className="td text-end"><div className="flex justify-end gap-1"><button onClick={() => decide(m, 'approved')} className="btn-ghost px-2 py-1 text-emerald-600"><Check size={14} /></button><button onClick={() => decide(m, 'rejected')} className="btn-ghost px-2 py-1 text-rose-600"><X size={14} /></button></div></td></tr>)}
+    {active && <Card><CardHead title={L10('مأمورية شغالة', 'Mission in progress')} sub={`${active.destination} · ${active.purpose || ''}`} right={<Badge tone={tracking ? 'green' : 'amber'}>{tracking ? L10('بيتسجل', 'Recording') : L10('واقف', 'Paused')}</Badge>} />
+      <div className="grid gap-3 px-4 pb-4 sm:grid-cols-4">
+        <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[10px] text-slate-500">{L10('المسافة', 'Distance')}</p><p className="text-lg font-extrabold">{sumDistance(points).toFixed(2)} km</p></div>
+        <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[10px] text-slate-500">{L10('المدة', 'Duration')}</p><p className="text-lg font-extrabold">{durationMin(active)} {L10('دقيقة', 'min')}</p></div>
+        <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[10px] text-slate-500">{L10('نقاط المسار', 'Route points')}</p><p className="text-lg font-extrabold">{points.length}</p></div>
+        <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[10px] text-slate-500">{L10('آخر إشارة', 'Last fix')}</p><p className="text-xs font-bold">{points.length ? new Date(points[points.length - 1].at).toLocaleTimeString() : '—'}</p></div>
+      </div>
+      {gpsError && <p className="px-4 pb-2 text-[11px] text-rose-600">{gpsError}</p>}
+      <div className="px-4 pb-4"><RouteMap points={points} height={200} /></div>
+      <div className="flex flex-wrap gap-2 px-4 pb-4">
+        {!tracking && <button onClick={() => beginTracking(active.id)} className="btn-outline text-xs"><Play size={14} />{L10('ابدأ التسجيل', 'Start recording')}</button>}
+        {tracking && <button onClick={stopTracking} className="btn-outline text-xs"><Square size={14} />{L10('إيقاف مؤقت', 'Pause')}</button>}
+        <button onClick={endMission} className="btn-primary text-xs"><Send size={14} />{L10('أنهي المأمورية', 'End mission')}</button>
+      </div></Card>}
+
+    {canApprove && pending.length > 0 && <Card><CardHead title={L10('مستنية موافقتك', 'Waiting for your approval')} sub={`${pending.length}`} />
+      <Table head={[L10('الموظف', 'Employee'), L10('الوجهة', 'Destination'), L10('المسافة', 'Distance'), L10('المدة', 'Duration'), L10('المصاريف', 'Expenses'), '']}>
+        {pending.map((m) => <tr key={m.id} className="row-hover"><td className="td">{empName(m.employee_id)}</td><td className="td">{m.destination}</td><td className="td">{Number(m.distance_km || 0).toFixed(1)} km</td><td className="td">{durationMin(m)} {L10('د', 'min')}</td><td className="td">{m.expenses || 0}</td>
+          <td className="td text-end"><button onClick={() => openDetail(m)} className="btn-outline px-2 py-1 text-[11px]">{L10('التفاصيل', 'Details')}</button></td></tr>)}
       </Table></Card>}
 
-    <Card><CardHead title={L('كل المأموريات', 'All missions')} />
-      <Table head={[L('الموظف', 'Employee'), L('الوجهة', 'Destination'), L('البداية', 'Started'), L('المسافة', 'Distance'), L('المصاريف', 'Expenses'), L('الحالة', 'Status')]}>
-        {(canManage ? rows : mine).map((m) => <tr key={m.id} className="row-hover"><td className="td">{empName(m.employee_id)}</td><td className="td">{m.destination}<p className="text-[11px] text-slate-400">{m.purpose}</p></td><td className="td">{fmtDate(m.started_at, lang)}</td><td className="td">{Number(m.distance_km || 0).toFixed(1)} km</td><td className="td">{m.expenses || 0}</td><td className="td"><Badge tone={statusTone(m.status) || 'slate'}>{m.status}</Badge></td></tr>)}
-        {(canManage ? rows : mine).length === 0 && <tr><td className="td text-slate-400" colSpan={6}>{t('common.empty')}</td></tr>}
+    <Card><CardHead title={canManage ? L10('كل المأموريات', 'All missions') : L10('مأمورياتي', 'My missions')} />
+      <Table head={[L10('الموظف', 'Employee'), L10('الوجهة', 'Destination'), L10('البداية', 'Started'), L10('المسافة', 'Distance'), L10('المصاريف', 'Expenses'), L10('الحالة', 'Status'), '']}>
+        {visible.map((m) => <tr key={m.id} className="row-hover"><td className="td">{empName(m.employee_id)}</td><td className="td">{m.destination}<p className="text-[11px] text-slate-400">{m.purpose}</p></td><td className="td">{fmtDate(m.started_at || m.created_at, lang)}</td><td className="td">{Number(m.distance_km || 0).toFixed(1)} km</td><td className="td">{m.expenses || 0}</td><td className="td"><Badge tone={statusTone(m.status) || 'slate'}>{statusLabel(m.status)}</Badge></td>
+          <td className="td text-end">{m.status === 'draft' && m.employee_id === myEmp && <button onClick={async () => { await supabase.from('missions').update({ status: 'active', started_at: new Date().toISOString() }).eq('id', m.id); setActive({ ...m, status: 'active' }); beginTracking(m.id); load() }} className="btn-ghost px-2 py-1 text-[11px] text-brand-600">{L10('ابدأ', 'Start')}</button>}
+            <button onClick={() => openDetail(m)} className="btn-ghost px-2 py-1 text-[11px]">{L10('تفاصيل', 'View')}</button></td></tr>)}
+        {visible.length === 0 && <tr><td className="td text-slate-400" colSpan={7}>{t('common.empty')}</td></tr>}
       </Table></Card>
 
-    <Modal open={open} onClose={() => setOpen(false)} title={L('مأمورية جديدة', 'New mission')}>
+    {tracking && <div className="fixed inset-x-0 bottom-0 z-40 border-t border-brand-200 bg-brand-600 px-4 py-2 text-white shadow-lift">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs font-bold"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-300" />{L10('تسجيل المسار شغال', 'Route recording is on')}<span className="hidden sm:inline">· {sumDistance(points).toFixed(2)} km · {points.length} {L10('نقطة', 'points')}</span></div>
+        <div className="flex gap-2"><button onClick={stopTracking} className="rounded-lg bg-white/15 px-3 py-1.5 text-xs font-bold">{L10('إيقاف مؤقت', 'Pause')}</button><button onClick={endMission} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-brand-700">{L10('أنهي', 'End')}</button></div>
+      </div></div>}
+
+    <Modal open={!!reportFor} onClose={() => setReportFor(null)} title={L10('تقرير المأمورية', 'Mission report')}>
       <div className="space-y-3">
-        <Field label={L('الوجهة', 'Destination')}><Input value={f.destination} onChange={(e: any) => setF({ ...f, destination: e.target.value })} placeholder={L('مثال: عميل مدينة نصر', 'e.g. Nasr City client')} /></Field>
-        <Field label={L('سبب المأمورية', 'Purpose')}><Input value={f.purpose} onChange={(e: any) => setF({ ...f, purpose: e.target.value })} /></Field>
-        {canManage && <Field label={L('الموظف', 'Employee')}><select className="input" value={f.employee_id} onChange={(e: any) => setF({ ...f, employee_id: e.target.value })}><option value="">{L('أنا', 'Me')}</option>{emps.map((e) => <option key={e.id} value={e.id}>{e.first_name} {e.last_name}</option>)}</select></Field>}
-        {formError && <p className="rounded-lg bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-600">{formError}</p>}
-        <div className="flex justify-end gap-2"><button className="btn-outline text-xs" onClick={() => setOpen(false)}>{t('common.cancel')}</button><button type="button" className="btn-primary text-xs" onClick={start}><Navigation size={14} />{L('ابدأ المأمورية', 'Start mission')}</button></div>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-xl bg-slate-50 p-2 dark:bg-white/5"><p className="text-[10px] text-slate-500">{L10('المسافة', 'Distance')}</p><p className="font-extrabold">{sumDistance(points).toFixed(2)} km</p></div>
+          <div className="rounded-xl bg-slate-50 p-2 dark:bg-white/5"><p className="text-[10px] text-slate-500">{L10('المدة', 'Duration')}</p><p className="font-extrabold">{durationMin(reportFor)} {L10('د', 'min')}</p></div>
+          <div className="rounded-xl bg-slate-50 p-2 dark:bg-white/5"><p className="text-[10px] text-slate-500">{L10('نقاط التوقف', 'Stops')}</p><p className="font-extrabold">{countStops(points)}</p></div>
+        </div>
+        <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-500">
+          <span>{L10('الجهة', 'Client')}: {reportFor?.client_name || reportFor?.destination || '—'}</span>
+          <span>{L10('وقت النهاية', 'End time')}: {new Date().toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-GB')}</span>
+          <span>{L10('الذهاب', 'Transport')}: {reportFor?.transport === 'driver' ? L10('مع سائق', 'Driver') + (reportFor?.driver_name ? ` (${reportFor.driver_name})` : '') : L10('بالذاتي', 'Own car')}</span>
+          <span>{L10('مصاريف مقدّمة', 'Advance')}: {reportFor?.advance_expenses || 0}</span>
+        </div>
+        <Field label={L10('المصاريف الفعلية', 'Actual expenses')}><Input type="number" value={rep.expenses} onChange={(e: any) => setRep({ ...rep, expenses: e.target.value })} /></Field>
+        <Field label={L10('ملاحظات التقرير', 'Report notes')}><textarea className="input min-h-24" value={rep.notes} onChange={(e: any) => setRep({ ...rep, notes: e.target.value })} /></Field>
+        <Field label={L10('صور (اختياري)', 'Photos (optional)')}><input type="file" accept="image/*" multiple className="input py-1.5 text-xs" onChange={(e: any) => setRep({ ...rep, files: Array.from(e.target.files || []) })} /></Field>
+        <div className="flex justify-end gap-2"><button className="btn-outline text-xs" onClick={() => setReportFor(null)}>{t('common.cancel')}</button><button className="btn-primary text-xs" disabled={busy} onClick={submitReport}>{busy ? t('common.loading') : <><Camera size={14} />{L10('إرسال للموافقة', 'Send for approval')}</>}</button></div>
       </div>
     </Modal>
 
-    <Modal open={!!reportFor} onClose={() => setReportFor(null)} title={L('تقرير المأمورية', 'Mission report')}>
+    <Modal open={!!detail} onClose={() => setDetail(null)} title={L10('تفاصيل المأمورية', 'Mission details')}>
+      {detail && <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+          <div><p className="text-[10px] text-slate-500">{L10('الموظف', 'Employee')}</p><p className="font-bold">{empName(detail.employee_id)}</p></div>
+          <div><p className="text-[10px] text-slate-500">{L10('المسافة', 'Distance')}</p><p className="font-bold">{Number(detail.distance_km || 0).toFixed(2)} km</p></div>
+          <div><p className="text-[10px] text-slate-500">{L10('المدة', 'Duration')}</p><p className="font-bold">{durationMin(detail)} {L10('د', 'min')}</p></div>
+          <div><p className="text-[10px] text-slate-500">{L10('الحالة', 'Status')}</p><p className="font-bold">{statusLabel(detail.status)}</p></div>
+        </div>
+        <RouteMap points={detailPts} height={220} />
+        <div className="grid grid-cols-2 gap-1 text-[11px] text-slate-500 sm:grid-cols-3">
+          <span>{L10('الجهة', 'Client')}: {detail.client_name || '—'}</span>
+          <span>{L10('المكان', 'Place')}: {detail.place_address || '—'}</span>
+          <span>{L10('الذهاب', 'Transport')}: {detail.transport === 'driver' ? L10('مع سائق', 'Driver') + (detail.driver_name ? ` (${detail.driver_name})` : '') : L10('بالذاتي', 'Own car')}</span>
+          <span>{L10('البداية', 'Start')}: {detail.started_at ? new Date(detail.started_at).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB') : '—'}</span>
+          <span>{L10('النهاية', 'End')}: {detail.ended_at ? new Date(detail.ended_at).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB') : '—'}</span>
+          <span>{L10('مصاريف مقدّمة', 'Advance')}: {detail.advance_expenses || 0}</span>
+        </div>
+        <p className="text-[11px] text-slate-500">{detail.notes || L10('مفيش ملاحظات', 'No notes')} · {L10('مصاريف فعلية', 'Expenses')}: {detail.expenses || 0} · {L10('نقاط المسار', 'Points')}: {detailPts.length}</p>
+        {detail.manager_note && <p className="rounded-lg bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-600">{L10('سبب الرفض', 'Rejection reason')}: {detail.manager_note}</p>}
+        {detail.status === 'submitted' && canApprove && <div className="flex justify-end gap-2">
+          <button onClick={() => setRejectFor(detail)} className="btn-outline text-xs text-rose-600"><X size={14} />{L10('رفض', 'Reject')}</button>
+          <button onClick={() => decide(detail, 'approved')} className="btn-primary text-xs"><Check size={14} />{L10('موافقة', 'Approve')}</button>
+        </div>}
+      </div>}
+    </Modal>
+
+    <Modal open={!!rejectFor} onClose={() => setRejectFor(null)} title={L10('سبب الرفض', 'Rejection reason')}>
       <div className="space-y-3">
-        <p className="text-[11px] text-slate-500">{reportFor?.destination} · {distance.toFixed(2)} km</p>
-        <Field label={L('المصاريف', 'Expenses')}><Input type="number" value={rep.expenses} onChange={(e: any) => setRep({ ...rep, expenses: e.target.value })} /></Field>
-        <Field label={L('ملاحظات التقرير', 'Report notes')}><textarea className="input min-h-24" value={rep.notes} onChange={(e: any) => setRep({ ...rep, notes: e.target.value })} /></Field>
-        <Field label={L('صور (اختياري)', 'Photos (optional)')}><input type="file" accept="image/*" multiple className="input py-1.5 text-xs" onChange={(e: any) => setRep({ ...rep, files: Array.from(e.target.files || []) })} /></Field>
-        <div className="flex justify-end gap-2"><button className="btn-outline text-xs" onClick={() => setReportFor(null)}>{t('common.cancel')}</button><button className="btn-primary text-xs" disabled={busy} onClick={submitReport}>{busy ? t('common.loading') : <><Camera size={14} />{L('إرسال للمدير', 'Send to manager')}</>}</button></div>
+        <Field label={L10('السبب', 'Reason')}><Input value={rejectNote} onChange={(e: any) => setRejectNote(e.target.value)} /></Field>
+        <div className="flex justify-end gap-2"><button className="btn-outline text-xs" onClick={() => setRejectFor(null)}>{t('common.cancel')}</button><button className="btn-primary text-xs" onClick={() => decide(rejectFor, 'rejected', rejectNote)}>{L10('تأكيد الرفض', 'Confirm rejection')}</button></div>
       </div>
     </Modal>
   </div>

@@ -31,8 +31,8 @@ export const statusTone = (s: string) => ({ active: 'green', approved: 'green', 
 
 export function Modal({ open, onClose, title, children, wide }: any) {
   if (!open) return null
-  return <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-navy-900/50 p-4 backdrop-blur-sm" onMouseDown={onClose}>
-    <div className={cn('card my-8 w-full p-5 shadow-lift', wide ? 'max-w-4xl' : 'max-w-lg')} onMouseDown={(e) => e.stopPropagation()}>
+  return <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-navy-900/50 p-3 backdrop-blur-sm sm:p-4" onClick={onClose}>
+    <div className={cn('card my-6 max-h-[92dvh] w-full overflow-y-auto p-4 shadow-lift sm:my-8 sm:p-5', wide ? 'max-w-4xl' : 'max-w-lg')} onClick={(e) => e.stopPropagation()}>
       <div className="mb-4 flex items-center justify-between">
         <h3 className="text-base font-bold">{title}</h3>
         <button className="btn-ghost px-2 py-1" onClick={onClose}>✕</button>
@@ -47,7 +47,7 @@ export function Select({ options, ...props }: any) {
   return <select {...props} className={cn('input', props.className)}>{options.map((o: any) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
 }
 export function Table({ head, children, empty, colSpan }: any) {
-  return <div className="overflow-x-auto scrollbar"><table className="w-full min-w-[640px] border-collapse">
+  return <div className="-mx-1 overflow-x-auto scrollbar"><table className="w-full min-w-[560px] border-collapse">
     <thead className="bg-slate-50/80 dark:bg-white/5 border-y border-slate-200/70 dark:border-white/10"><tr>{head.map((h: any, i: number) => <th key={i} className="th">{h}</th>)}</tr></thead>
     <tbody className="divide-y divide-slate-100 dark:divide-white/5">{children}</tbody>
   </table>{empty && <div className="p-10 text-center text-sm text-slate-400">{empty}</div>}</div>

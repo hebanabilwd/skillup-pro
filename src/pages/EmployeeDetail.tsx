@@ -10,13 +10,36 @@ import { SUPABASE_URL, SUPABASE_KEY } from '../lib/supabase'
 
 export default function EmployeeDetail() {
   const { id } = useParams(); const nav = useNavigate()
-  const { tenant, lang, can, profile } = useAuth(); const { t } = useI18n(); const toast = useToast()
+  const { tenant, lang, can, profile, permissions, isSuper } = useAuth(); const { t } = useI18n(); const toast = useToast()
   const [e, setE] = useState<any>(null); const [deps, setDeps] = useState<any[]>([]); const [att, setAtt] = useState<any[]>([]); const [leave, setLeave] = useState<any[]>([]); const [docs, setDocs] = useState<any[]>([]); const [pay, setPay] = useState<any[]>([])
   const [tab, setTab] = useState('profile'); const [edit, setEdit] = useState(false); const [form, setForm] = useState<any>({})
   const [acc, setAcc] = useState<any>(null); const [accBusy, setAccBusy] = useState(false); const [showPw, setShowPw] = useState(false); const [accEmail, setAccEmail] = useState(''); const [accPw, setAccPw] = useState('')
   const genPw = () => { const set = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#%*-_'; const a = new Uint32Array(12); crypto.getRandomValues(a); return 'Emp' + Array.from(a).map((n) => set[n % set.length]).join('') }
-  const loadAcc = async () => { const { data } = await supabase.from('profiles').select('id,email').eq('employee_id', id).maybeSingle(); setAcc(data) }
+  const [roles, setRoles] = useState<any[]>([]); const [roleId, setRoleId] = useState<string>('')
+  const myPerms = permissions || []
+  // HR can hand out a role only if it grants nothing beyond what HR itself has
+  // HR runs the company, so any role inside the company can be assigned. Only platform-level
+  // roles are out of reach (that is the platform owner's), and other companies are blocked by RLS.
+  const PLATFORM_ROLES = ['super_admin', 'platform_owner', 'platform_admin']
+  const assignable = (r: any) => isSuper || !PLATFORM_ROLES.includes(r.key)
+  const loadAcc = async () => {
+    const { data } = await supabase.from('profiles').select('id,email,role_id').eq('employee_id', id).maybeSingle()
+    setAcc(data); setRoleId(data?.role_id || '')
+    const { data: rs } = await supabase.from('roles').select('id,key,name_en,name_ar,permissions').order('name_en')
+    setRoles(rs || [])
+    if (!data?.role_id && rs) { const emp = rs.find((r: any) => r.key === 'employee'); if (emp) setRoleId(emp.id) }
+  }
   useEffect(() => { loadAcc() }, [id])
+
+  const changeRole = async (newId: string) => {
+    const r = roles.find((x: any) => x.id === newId)
+    if (!r) return
+    if (!assignable(r)) return toast(lang === 'ar' ? 'الدور ده أعلى من صلاحياتك — الترقية دي عند صاحب الشركة أو صاحب المنصة' : 'That role is above your permissions — only the owner or platform owner can assign it', 'err')
+    const { error } = await supabase.from('profiles').update({ role_id: newId }).eq('id', acc.id)
+    if (error) return toast(error.message, 'err')
+    await supabase.from('audit_logs').insert({ tenant_id: tenant.id, actor_id: profile.id, actor_name: profile.full_name, action: 'user.role_changed', entity: 'profiles', entity_id: acc.id, detail: `${acc.email} → ${r.key}` })
+    setRoleId(newId); toast(lang === 'ar' ? 'اتغيّر الدور — بيسري على السايدبار والصلاحيات فورًا' : 'Role changed — applies to the sidebar and permissions immediately')
+  }
   const createAccount = async () => {
     if (!e) return
     const email = (accEmail || e.email || '').trim().toLowerCase()
@@ -29,8 +52,9 @@ export default function EmployeeDetail() {
       if (error) throw error
       const uid = up.user?.id
       if (!uid) throw new Error('no user id')
-      const { data: roleRow } = await supabase.from('roles').select('id').eq('tenant_id', tenant.id).eq('name_en', 'Employee').maybeSingle()
-      const { error: pErr } = await supabase.from('profiles').insert({ id: uid, tenant_id: tenant.id, role_id: roleRow?.id, full_name: `${e.first_name} ${e.last_name}`.trim(), email, employee_id: id, must_change_password: true, lang: lang })
+      const chosen = roles.find((r: any) => r.id === roleId)
+      if (chosen && !assignable(chosen)) throw new Error(lang === 'ar' ? 'الدور المختار أعلى من صلاحياتك' : 'The selected role is above your permissions')
+      const { error: pErr } = await supabase.from('profiles').insert({ id: uid, tenant_id: tenant.id, role_id: chosen?.id, full_name: `${e.first_name} ${e.last_name}`.trim(), email, employee_id: id, must_change_password: true, lang: lang })
       if (pErr) throw pErr
       await supabase.from('employees').update({ email, initial_password: pw }).eq('id', id)
       await supabase.from('audit_logs').insert({ tenant_id: tenant.id, actor_id: profile.id, actor_name: profile.full_name, action: 'user.created', entity: 'profiles', entity_id: uid, detail: `Login account for ${e.code} (${email})` })
@@ -131,12 +155,22 @@ export default function EmployeeDetail() {
                 {e.initial_password && <><button onClick={() => setShowPw((v) => !v)} className="btn-ghost p-1"><Eye size={13} /></button>
                 <button onClick={() => { navigator.clipboard?.writeText(`Email: ${acc.email}\nPassword: ${e.initial_password}\nLogin: https://hebanabilwd.github.io/skillup-pro/`); toast('Copied') }} className="btn-ghost p-1"><Copy size={13} /></button></>}</span></div>
           </div>
+          <Field label={lang === 'ar' ? 'الدور والصلاحيات' : 'Role & permissions'}>
+            <select className="input" value={roleId} onChange={(ev: any) => changeRole(ev.target.value)}>
+              {roles.map((r: any) => <option key={r.id} value={r.id} disabled={!assignable(r)}>{lang === 'ar' ? r.name_ar : r.name_en}{assignable(r) ? '' : ' — ' + (lang === 'ar' ? 'دور منصة — لصاحب المنصة فقط' : 'platform role — platform owner only')}</option>)}
+            </select>
+          </Field>
           <p className="text-[11px] text-slate-500">{e.initial_password ? (lang === 'ar' ? 'الباسورد ده ظاهر لك لحد ما الموظف يغيّره بنفسه، وبعدها بيختفي نهائي.' : 'Visible to you until the employee changes it, then it is cleared for good.') : (lang === 'ar' ? 'الموظف غيّر الباسورد، فمبقاش ظاهر.' : 'The employee changed their password, so it is no longer stored.')}</p>
           <p className="text-[11px] text-slate-400">{lang === 'ar' ? 'أول دخول الموظف لازم يغيّر الباسورد (تأكيد بالإيميل).' : 'On first sign-in the employee must set a new password (email confirmation).'}</p>
         </> : <>
           <Field label={t('common.email')}><Input value={accEmail || e.email || ''} onChange={(ev: any) => setAccEmail(ev.target.value)} placeholder="name@isg-arias.com" /></Field>
           <Field label={lang === 'ar' ? 'الباسورد الأولي (هيتسلم للموظف)' : 'Initial password (handed to the employee)'}>
             <div className="flex gap-2"><Input value={accPw} onChange={(ev: any) => setAccPw(ev.target.value)} placeholder={lang === 'ar' ? 'اتركه فاضي لتوليد واحد' : 'Leave empty to generate one'} /><button className="btn-outline text-xs" onClick={() => setAccPw(genPw())}>{lang === 'ar' ? 'توليد' : 'Generate'}</button></div>
+          </Field>
+          <Field label={lang === 'ar' ? 'الدور' : 'Role'}>
+            <select className="input" value={roleId} onChange={(ev: any) => setRoleId(ev.target.value)}>
+              {roles.map((r: any) => <option key={r.id} value={r.id} disabled={!assignable(r)}>{lang === 'ar' ? r.name_ar : r.name_en}{assignable(r) ? '' : ' — ' + (lang === 'ar' ? 'دور منصة — لصاحب المنصة فقط' : 'platform role — platform owner only')}</option>)}
+            </select>
           </Field>
           <button onClick={createAccount} disabled={accBusy} className="btn-primary text-xs"><UserPlus size={14} />{accBusy ? t('common.loading') : (lang === 'ar' ? 'إنشاء حساب دخول' : 'Create login account')}</button>
           <p className="text-[11px] text-slate-400">{lang === 'ar' ? 'الموظف مش بيسجل بنفسه — الحساب بيتعمل هنا وبيتسلم له الإيميل والباسورد.' : 'Employees do not self-register: the account is created here and the credentials are handed over.'}</p>

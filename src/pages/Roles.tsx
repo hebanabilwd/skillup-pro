@@ -4,13 +4,13 @@ import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
 import { Card, CardHead, Badge, Spinner, useToast, Modal, Field, Input, Table } from '../components/ui'
 import { Plus, ShieldCheck, Check } from 'lucide-react'
-const ALL = ['dashboard.view', 'employees.view', 'employees.manage', 'attendance.view', 'attendance.manage', 'leave.view', 'leave.approve', 'requests.view', 'requests.approve', 'payroll.view', 'payroll.manage', 'recruitment.view', 'recruitment.manage', 'performance.view', 'training.view', 'tasks.view', 'tasks.manage', 'documents.view', 'documents.manage', 'reports.view', 'announcements.view', 'announcements.manage', 'org.view', 'settings.view', 'settings.manage', 'audit.view']
+const ALL = ['dashboard.view', 'employees.view', 'employees.manage', 'attendance.view', 'attendance.manage', 'missions.view', 'leave.view', 'leave.approve', 'requests.view', 'requests.approve', 'payroll.view', 'payroll.manage', 'recruitment.view', 'recruitment.manage', 'performance.view', 'training.view', 'tasks.view', 'tasks.manage', 'documents.view', 'documents.manage', 'reports.view', 'announcements.view', 'announcements.manage', 'org.view', 'settings.view', 'settings.manage', 'audit.view']
 
 const levels = [
   { key: 'super_admin', en: 'Platform owner', ar: 'صاحب المنصة', tone: 'violet', scope: 'All companies, plans, subscriptions, platform analytics. No company records.', scopeAr: 'كل الشركات والخطط والاشتراكات وإحصاءات المنصة. لا يرى سجلات الموظفين.' },
-  { key: 'company_owner', en: 'Company admin', ar: 'أدمن الشركة', tone: 'blue', scope: 'Everything inside one company, assigned by the platform owner.', scopeAr: 'كل شيء داخل شركته، ويعيّنه صاحب المنصة.' },
-  { key: 'executive', en: 'Executive (view only)', ar: 'مدير عام — اطلاع فقط', tone: 'cyan', scope: 'Reads the dashboard, employees, payroll and reports. Cannot edit or approve.', scopeAr: 'يقرأ الداشبورد والموظفين والرواتب والتقارير. لا يعدّل ولا يوافق.' },
-  { key: 'hr', en: 'HR team', ar: 'فريق الموارد البشرية', tone: 'green', scope: 'Adds and edits employees, attendance, leave, payroll, hiring.', scopeAr: 'يضيف ويعدل الموظفين والحضور والإجازات والرواتب والتوظيف.' },
+  { key: 'company_owner', en: 'Owner (view only)', ar: 'صاحب الشركة — اطلاع فقط', tone: 'blue', scope: 'Sees everything inside their company. Cannot edit, approve or change settings.', scopeAr: 'يشوف كل حاجة جوه شركته. مفيش تعديل ولا اعتماد ولا تغيير إعدادات.' },
+  { key: 'executive', en: 'Executive (view only)', ar: 'تنفيذي — اطلاع فقط', tone: 'cyan', scope: 'Reads the dashboard, employees, payroll and reports. Cannot edit or approve.', scopeAr: 'يقرأ الداشبورد والموظفين والرواتب والتقارير. لا يعدّل ولا يوافق.' },
+  { key: 'hr', en: 'HR (company admin)', ar: 'الموارد البشرية (HR) — أدمن الشركة', tone: 'green', scope: 'Runs the company HR work: employees, attendance, leave, payroll, hiring, missions, approvals and company settings.', scopeAr: 'يدير شغل الـHR كله: الموظفين والحضور والإجازات والمرتبات والتوظيف والمأموريات والاعتمادات وإعدادات الشركة.' },
   { key: 'employee', en: 'Employee', ar: 'موظف', tone: 'slate', scope: 'Own profile, attendance, leave balance, payslips. No edits.', scopeAr: 'ملفه وحضوره ورصيد إجازاته وقسائم راتبه. بدون تعديل.' },
 ]
 

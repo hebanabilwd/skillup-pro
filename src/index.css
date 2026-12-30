@@ -4,6 +4,11 @@
 
 :root { color-scheme: light; }
 html, body, #root { height: 100%; }
+@media (max-width: 640px) {
+  .btn, .btn-primary, .btn-outline, .btn-ghost { min-height: 40px; }
+  .td, .th { padding-left: 10px; padding-right: 10px; }
+  .td { font-size: 13px; }
+}
 body { @apply bg-slate-50 text-ink antialiased; font-family: Inter, Cairo, system-ui, sans-serif; }
 [dir="rtl"] body { font-family: Cairo, Inter, system-ui, sans-serif; }
 .dark body { @apply bg-navy-900 text-slate-100; }

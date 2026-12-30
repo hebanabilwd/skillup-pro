@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { useRealtime } from '../lib/realtime'
 import { useI18n, pick } from '../lib/i18n'
 import { Card, Badge, statusTone, Spinner, Table, fmtDate, Tabs, useToast, Modal, Field, Input, Select } from '../components/ui'
 import { Check, X, Clock } from 'lucide-react'
@@ -15,6 +16,7 @@ export default function Requests({ onlyLeave = false }: { onlyLeave?: boolean })
     setRows(onlyLeave ? (data || []).filter((r) => r.type === 'leave') : (data || [])); setLoading(false)
   }
   useEffect(() => { load() }, [])
+  useRealtime(['requests','request_approvals'], load)
   const list = useMemo(() => rows.filter((r) => tab === 'all' || r.status === tab), [rows, tab])
 
   const decide = async (r: any, decision: 'approved' | 'rejected', comment = '') => {

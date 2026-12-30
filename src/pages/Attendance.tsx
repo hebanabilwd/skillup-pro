@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { useRealtime } from '../lib/realtime'
 import { useI18n } from '../lib/i18n'
 import { Card, CardHead, Badge, statusTone, Spinner, Table, fmtDate, fmtTime, today, Tabs, useToast, Stat, downloadCSV, Input, Modal, Field, Select } from '../components/ui'
 import { Clock, UserCheck, UserX, Timer, Download, Plus, CalendarClock, Check, X } from 'lucide-react'
@@ -24,6 +25,7 @@ export default function Attendance() {
     setAllEmps(e.data || []); setRecs(r.data || []); setMonth(m.data || []); setShifts(sh.data || []); setCorr(co.data || []); setLoading(false)
   }
   useEffect(() => { load() }, [date])
+  useRealtime(['attendance'], load)
 
   const visibleEmps = can('employees.view') ? allEmps : allEmps.filter((e) => e.id === profile.employee_id)
   const summary = useMemo(() => {

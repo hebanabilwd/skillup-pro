@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { notify } from '../lib/notify'
 import { useAuth } from '../lib/auth'
+import { useRealtime } from '../lib/realtime'
 import { useI18n, pick } from '../lib/i18n'
 import { Card, CardHead, Badge, Spinner, Table, Progress, Modal, Field, Input, Select, useToast, fmtDate, Tabs } from '../components/ui'
 import Requests from './Requests'
@@ -22,6 +23,7 @@ export default function Leave() {
     setTypes(ty.data || []); setBal(b.data || []); setEmps(e.data || []); setLoading(false)
   }
   useEffect(() => { load() }, [])
+  useRealtime(['requests'], load)
 
   const submit = async () => {
     const empId = profile.employee_id || emps[0]?.id

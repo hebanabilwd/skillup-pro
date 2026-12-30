@@ -21,7 +21,7 @@ const groups: { label?: string; items: Item[] }[] = [
     { to: '/app/attendance', key: 'nav.attendance', icon: Clock, perm: 'attendance.view' },
     { to: '/app/leave', key: 'nav.leave', icon: CalendarDays, perm: 'leave.view' },
     { to: '/app/requests', key: 'nav.requests', icon: Inbox, perm: 'requests.view' },
-    { to: '/app/missions', key: 'nav.missions', icon: MapPin, perm: 'attendance.view' },
+    { to: '/app/missions', key: 'nav.missions', icon: MapPin, perm: 'missions.view' },
     { to: '/app/payroll', key: 'nav.payroll', icon: Wallet, perm: 'payroll.view' },
   ] },
   { items: [
@@ -90,9 +90,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-4 scrollbar">
         {!isSuper && <div>
           <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">{t('nav.mySpace')}</p>
-          {mySpace.map((i) => <NavItem key={i.to} item={i} t={t} />)}
+          {mySpace.map((i) => <NavItem key={i.to} item={i} t={t} onGo={() => setOpen(false)} />)}
         </div>}
-        {base.map((g, gi) => <div key={gi} className="space-y-0.5">{g.items.map((i) => <NavItem key={i.to} item={i} t={t} />)}</div>)}
+        {base.map((g, gi) => <div key={gi} className="space-y-0.5">{g.items.map((i) => <NavItem key={i.to} item={i} t={t} onGo={() => setOpen(false)} />)}</div>)}
       </nav>
       <div className="border-t border-white/10 p-3">
         <div className="flex items-center gap-2 rounded-xl bg-white/5 p-2">
@@ -101,15 +101,21 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <p className="truncate text-xs font-bold text-white">{profile?.full_name}</p>
             <p className="truncate text-[10px] text-slate-400">{lang === 'ar' ? role?.name_ar : role?.name_en}</p>
           </div>
-          <button onClick={async () => { await signOut(); nav('/') }} className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white" title={t('auth.signout')}><LogOut size={15} /></button>
+          <button onClick={async () => { await signOut(); nav('/') }} className="rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white" title={t('auth.signout')}><LogOut size={15} /></button>
         </div>
       </div>
     </aside>
   )
 
-  return <div className="flex h-full" dir={dir}>
+  return <div className="flex h-[100dvh] overflow-hidden" dir={dir}>
     <div className="hidden lg:block">{Sidebar}</div>
-    {open && <div className="fixed inset-0 z-40 flex lg:hidden"><div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />{Sidebar}</div>}
+    {open && <>
+      <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setOpen(false)} aria-hidden="true" />
+      <div className="fixed inset-y-0 end-0 z-50 w-[280px] max-w-[86vw] overflow-y-auto shadow-2xl lg:hidden" onClick={(e) => e.stopPropagation()}>
+        <button onClick={() => setOpen(false)} className="absolute end-2 top-2 z-10 rounded-lg bg-white/10 p-2 text-white" aria-label="close"><X size={16} /></button>
+        {Sidebar}
+      </div>
+    </>}
     <div className="flex min-w-0 flex-1 flex-col">
       <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200/70 bg-white/85 px-4 backdrop-blur dark:border-white/10 dark:bg-navy-900/80">
         <button className="rounded-lg p-2 hover:bg-slate-100 lg:hidden" onClick={() => setOpen(true)}><Menu size={18} /></button>
@@ -141,14 +147,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 scrollbar">{children}</main>
+      <main className="min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-6 scrollbar">{children}</main>
     </div>
   </div>
 }
 
-function NavItem({ item, t }: any) {
+function NavItem({ item, t, onGo }: any) {
   const Icon = item.icon
-  return <NavLink to={item.to} end={item.to === '/app' || item.to === '/platform'} className={({ isActive }) => cn('flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition', isActive ? 'bg-white/12 text-white shadow-inner' : 'text-slate-400 hover:bg-white/5 hover:text-slate-100')}>
+  return <NavLink to={item.to} onClick={onGo} end={item.to === '/app' || item.to === '/platform'} className={({ isActive }) => cn('flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition', isActive ? 'bg-white/12 text-white shadow-inner' : 'text-slate-400 hover:bg-white/5 hover:text-slate-100')}>
     <Icon size={16} className="shrink-0 opacity-90" /><span className="truncate">{t(item.key)}</span>
   </NavLink>
 }

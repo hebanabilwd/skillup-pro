@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { notify } from '../lib/notify'
 import { useAuth } from '../lib/auth'
+import { useRealtime } from '../lib/realtime'
 import { useI18n } from '../lib/i18n'
 import { Card, CardHead, Badge, statusTone, Spinner, Table, fmtDate, fmtMoney, useToast, Stat, Modal, downloadCSV, Input, Tabs } from '../components/ui'
 import { Wallet, Play, FileText, Download, CheckCircle2 } from 'lucide-react'
@@ -21,6 +22,7 @@ export default function Payroll() {
     setLoading(false)
   }
   useEffect(() => { load() }, [])
+  useRealtime(['payroll_runs','payroll_lines'], load)
 
   const openRun = async (r: any) => { setRun(r); const { data } = await supabase.from('payroll_lines').select('*').eq('run_id', r.id); setLines(data || []) }
 
