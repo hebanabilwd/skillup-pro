@@ -33,7 +33,7 @@ export default function Missions() {
   const lastSave = useRef<number>(0)
   const [reportFor, setReportFor] = useState<any>(null)
   const [rep, setRep] = useState<any>({ expenses: '', notes: '', files: [] as File[] })
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(false); const [formError, setFormError] = useState('')
 
   const load = async () => {
     const [m, e] = await Promise.all([
@@ -53,11 +53,12 @@ export default function Missions() {
     const empId = f.employee_id || myEmp
     if (!empId) return toast(L('الموظف مش مربوط بحساب — اختار الموظف', 'This account is not linked to an employee — pick one'), 'err')
     if (!f.destination) return toast(L('اكتب الوجهة', 'Enter the destination'), 'err')
-    const { data, error } = await supabase.from('missions').insert({ tenant_id: tenant.id, employee_id: empId, destination: f.destination, purpose: f.purpose, status: 'active', created_by: profile.id }).select().single()
-    if (error) return toast(error.message, 'err')
-    await supabase.from('audit_logs').insert({ tenant_id: tenant.id, actor_id: profile.id, actor_name: profile.full_name, action: 'mission.started', entity: 'missions', entity_id: data.id, detail: f.destination })
-    setOpen(false); setActive(data); setF({ destination: '', purpose: '', employee_id: '' })
-    beginTracking(data.id)
+    const { error } = await supabase.from('missions').insert({ tenant_id: tenant.id, employee_id: empId, destination: f.destination, purpose: f.purpose, status: 'active', created_by: profile.id })
+    if (error) { setFormError(error.message); return toast(error.message, 'err') }
+    const { data: created } = await supabase.from('missions').select('*').eq('employee_id', empId).eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle()
+    await supabase.from('audit_logs').insert({ tenant_id: tenant.id, actor_id: profile.id, actor_name: profile.full_name, action: 'mission.started', entity: 'missions', entity_id: created?.id || null, detail: f.destination })
+    setOpen(false); setFormError(''); setActive(created || null); setF({ destination: '', purpose: '', employee_id: '' })
+    if (created) beginTracking(created.id)
     load()
   }
 
@@ -164,7 +165,8 @@ export default function Missions() {
         <Field label={L('الوجهة', 'Destination')}><Input value={f.destination} onChange={(e: any) => setF({ ...f, destination: e.target.value })} placeholder={L('مثال: عميل مدينة نصر', 'e.g. Nasr City client')} /></Field>
         <Field label={L('سبب المأمورية', 'Purpose')}><Input value={f.purpose} onChange={(e: any) => setF({ ...f, purpose: e.target.value })} /></Field>
         {canManage && <Field label={L('الموظف', 'Employee')}><select className="input" value={f.employee_id} onChange={(e: any) => setF({ ...f, employee_id: e.target.value })}><option value="">{L('أنا', 'Me')}</option>{emps.map((e) => <option key={e.id} value={e.id}>{e.first_name} {e.last_name}</option>)}</select></Field>}
-        <div className="flex justify-end gap-2"><button className="btn-outline text-xs" onClick={() => setOpen(false)}>{t('common.cancel')}</button><button className="btn-primary text-xs" onClick={start}><Navigation size={14} />{L('ابدأ المأمورية', 'Start mission')}</button></div>
+        {formError && <p className="rounded-lg bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-600">{formError}</p>}
+        <div className="flex justify-end gap-2"><button className="btn-outline text-xs" onClick={() => setOpen(false)}>{t('common.cancel')}</button><button type="button" className="btn-primary text-xs" onClick={start}><Navigation size={14} />{L('ابدأ المأمورية', 'Start mission')}</button></div>
       </div>
     </Modal>
 
