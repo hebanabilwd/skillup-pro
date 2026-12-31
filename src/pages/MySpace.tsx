@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useI18n, pick } from '../lib/i18n'
 import { Card, CardHead, Spinner, Table, Badge, statusTone, fmtDate, fmtTime, fmtMoney, Stat, Avatar, Progress } from '../components/ui'
-import { CalendarDays, Clock, Wallet, FileText, User } from 'lucide-react'
+import { CalendarDays, Clock, Wallet, FileText, User, Megaphone } from 'lucide-react'
 export default function MySpace({ tab }: { tab: string }) {
   const { profile, tenant, lang } = useAuth(); const { t } = useI18n()
   const [e, setE] = useState<any>(null); const [att, setAtt] = useState<any[]>([]); const [bal, setBal] = useState<any[]>([]); const [reqs, setReqs] = useState<any[]>([]); const [pay, setPay] = useState<any[]>([]); const [tasks, setTasks] = useState<any[]>([]); const [mis, setMis] = useState<any[]>([]); const [nt, setNt] = useState<any[]>([]); const [mmsg, setMmsg] = useState<any>(null); const [rule, setRule] = useState<any>(null); const [loading, setLoading] = useState(true)
