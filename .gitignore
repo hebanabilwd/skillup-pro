@@ -26,3 +26,9 @@ dist-ssr
 # local test scaffolding
 *.mjs
 !vite.config.*
+
+# android build tooling and outputs
+android/sdk/
+android/build/
+android/app/build/
+*.apk

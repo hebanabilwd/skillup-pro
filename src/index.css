@@ -27,4 +27,3 @@ body { @apply bg-slate-50 text-ink antialiased; font-family: Inter, Cairo, syste
 .scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
 .scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
 .grad-navy { background: radial-gradient(1200px 600px at 10% -10%, #163A73 0%, #0B1B3A 45%, #070F26 100%); }
-.glass { background: rgba(255,255,255,.06); backdrop-filter: blur(10px); }

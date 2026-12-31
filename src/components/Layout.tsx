@@ -68,6 +68,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
   const [notifs, setNotifs] = useState<any[]>([])
   const [showNotifs, setShowNotifs] = useState(false)
+  useEffect(() => {
+    document.body.style.overflow = open ? 'hidden' : ''
+    return () => { document.body.style.overflow = '' }
+  }, [open])
 
   useEffect(() => {
     if (!profile) return
@@ -78,16 +82,17 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const brand = tenant?.primary_color || '#1E3A8A'
   const unread = notifs.filter((n) => !n.read_at).length
 
-  const Sidebar = (
-    <aside className="flex h-full w-[248px] shrink-0 flex-col grad-navy text-slate-300">
-      <div className="flex items-center gap-3 px-5 py-5">
+  const Sidebar = (onClose?: () => void) => (
+    <aside className="flex h-[100dvh] w-full flex-col grad-navy text-slate-300">
+      <div className="flex items-center gap-3 px-4 py-4">
+        {onClose && <button onClick={onClose} className="me-1 rounded-lg bg-white/10 p-2 text-white active:bg-white/20" aria-label="close"><X size={18} /></button>}
         <img src={logo} alt="SkillUp Pro" className="h-10 w-10 rounded-xl object-cover ring-1 ring-white/15" />
         <div className="leading-tight">
           <p className="text-sm font-extrabold tracking-tight text-white">SkillUp Pro</p>
           <p className="text-[10px] text-slate-400">{isSuper ? t('nav.platform') : (lang === 'ar' ? tenant?.name_ar || tenant?.name : tenant?.name)}</p>
         </div>
       </div>
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-4 scrollbar">
+      <nav className="no-scrollbar flex-1 space-y-5 overflow-y-auto px-3 pb-4">
         {!isSuper && <div>
           <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">{t('nav.mySpace')}</p>
           {mySpace.map((i) => <NavItem key={i.to} item={i} t={t} onGo={() => setOpen(false)} />)}
@@ -108,12 +113,18 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   )
 
   return <div className="flex h-[100dvh] overflow-hidden" dir={dir}>
-    <div className="hidden lg:block">{Sidebar}</div>
+    <style>{`
+      .no-scrollbar{scrollbar-width:none;-ms-overflow-style:none}
+      .no-scrollbar::-webkit-scrollbar{display:none;width:0;height:0}
+      @keyframes suDrawerIn{from{opacity:.5;transform:translateX(${dir === 'rtl' ? '100%' : '-100%'})}to{opacity:1;transform:translateX(0)}}
+      .drawer-panel{animation:suDrawerIn .22s ease-out;will-change:transform}
+      @media (prefers-reduced-motion: reduce){.drawer-panel{animation:none}}
+    `}</style>
+    <div className="hidden w-[248px] shrink-0 lg:block">{Sidebar()}</div>
     {open && <>
-      <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setOpen(false)} aria-hidden="true" />
-      <div className="fixed inset-y-0 end-0 z-50 w-[280px] max-w-[86vw] overflow-y-auto shadow-2xl lg:hidden" onClick={(e) => e.stopPropagation()}>
-        <button onClick={() => setOpen(false)} className="absolute end-2 top-2 z-10 rounded-lg bg-white/10 p-2 text-white" aria-label="close"><X size={16} /></button>
-        {Sidebar}
+      <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden" onClick={() => setOpen(false)} aria-hidden="true" />
+      <div className="drawer-panel fixed inset-y-0 start-0 z-50 h-[100dvh] w-[85vw] max-w-[320px] overflow-hidden shadow-2xl lg:hidden">
+        {Sidebar(() => setOpen(false))}
       </div>
     </>}
     <div className="flex min-w-0 flex-1 flex-col">
