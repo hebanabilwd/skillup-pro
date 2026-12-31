@@ -82,9 +82,10 @@ export function ToastProvider({ children }: any) {
 }
 export const useToast = () => useContext(ToastCtx)
 
-export const fmtDate = (d?: string | null, lang = 'en') => { if (!d) return '—'; const dt = new Date(d); return dt.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) }
+export const APP_TZ = 'Africa/Cairo'
+export const fmtDate = (d?: string | null, lang = 'en') => { if (!d) return '—'; const dt = new Date(d); return dt.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: APP_TZ, day: '2-digit', month: 'short', year: 'numeric' }) }
 export const fmtMoney = (n?: number | null, cur = 'EGP', lang = 'en') => `${lang === 'ar' ? 'ج.م' : cur} ${Number(n || 0).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US', { maximumFractionDigits: 0 })}`
-export const fmtTime = (d?: string | null) => d ? new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'
+export const fmtTime = (d?: string | null) => d ? new Date(d).toLocaleTimeString([], { timeZone: APP_TZ, hour: '2-digit', minute: '2-digit' }) : '—'
 export const today = () => new Date().toISOString().slice(0, 10)
 export function downloadCSV(filename: string, rows: any[][]) {
   const csv = rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
