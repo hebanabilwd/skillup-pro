@@ -7,9 +7,9 @@ import { Card, CardHead, Stat, Badge, statusTone, BarChart, Donut, LineChart, Av
 import { Users, UserCheck, CalendarDays, Inbox, Wallet, TrendingUp, Cake, Clock, ArrowRight, Megaphone, CheckSquare } from 'lucide-react'
 
 export default function Dashboard() {
-  const { tenant, profile, lang, can, isSuper, role } = useAuth()
+  const { tenant, profile, lang, can, isSuper, role, loading: authLoading } = useAuth()
   const isDeptScoped = ['department_manager', 'team_leader'].includes(((role as any)?.key as string) || '')
-  const noDash = !can('dashboard.view') && !isDeptScoped
+  const noDash = !authLoading && !!role && !can('dashboard.view') && !isDeptScoped
   const { t } = useI18n()
   const [loading, setLoading] = useState(true)
   const [d, setD] = useState<any>({ emps: [], deps: [], att: [], trend: [], reqs: [], run: null, anns: [], tasks: [] })

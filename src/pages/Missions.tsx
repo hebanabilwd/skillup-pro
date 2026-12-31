@@ -37,8 +37,13 @@ function RouteMap({ points, height = 240, lang = 'ar' }: { points: Pt[]; height?
   const map = useRef<any>(null)
   useEffect(() => {
     if (!box.current) return
+    // one map per container: drop a stale instance (or one attached to a replaced node)
+    if (map.current && map.current.getContainer() !== box.current) {
+      try { map.current.remove() } catch { /* already detached */ }
+      map.current = null
+    }
     if (!map.current) {
-      map.current = L.map(box.current, { zoomControl: true, scrollWheelZoom: false })
+      map.current = L.map(box.current, { zoomControl: true, scrollWheelZoom: false, attributionControl: true })
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map.current)
     }
     const m = map.current
