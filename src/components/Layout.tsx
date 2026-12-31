@@ -35,6 +35,7 @@ const groups: { label?: string; items: Item[] }[] = [
   { items: [
     { to: '/app/reports', key: 'nav.reports', icon: BarChart3, perm: 'reports.view' },
     { to: '/app/announcements', key: 'nav.announcements', icon: Megaphone, perm: 'announcements.view' },
+    { to: '/app/rules', key: 'rules.title', icon: Megaphone },
     { to: '/app/org', key: 'nav.org', icon: Network, perm: 'org.view' },
   ] },
   { items: [

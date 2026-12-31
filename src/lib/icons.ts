@@ -46,6 +46,7 @@ export { default as Navigation } from '../../node_modules/lucide-react/dist/esm/
 export { default as Network } from '../../node_modules/lucide-react/dist/esm/icons/network.mjs'
 export { default as Package } from '../../node_modules/lucide-react/dist/esm/icons/package.mjs'
 export { default as Palette } from '../../node_modules/lucide-react/dist/esm/icons/palette.mjs'
+export { default as Paperclip } from '../../node_modules/lucide-react/dist/esm/icons/paperclip.mjs'
 export { default as Pencil } from '../../node_modules/lucide-react/dist/esm/icons/pencil.mjs'
 export { default as Phone } from '../../node_modules/lucide-react/dist/esm/icons/phone.mjs'
 export { default as PieChart } from '../../node_modules/lucide-react/dist/esm/icons/pie-chart.mjs'
