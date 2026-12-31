@@ -99,12 +99,8 @@ export default function Missions() {
       supabase.from('employees').select('id,code,first_name,last_name').order('code'),
     ])
     setRows(m.data || []); setEmps(e.data || [])
-    const [dr, dep] = await Promise.all([
-      supabase.from('employees').select('id,first_name,last_name,department_id').limit(500),
-      supabase.from('departments').select('id,name_en,name_ar'),
-    ])
-    const driverDepts = new Set(((dep.data || []) as any[]).filter((d) => /سائق|driver/i.test(`${d.name_ar || ''} ${d.name_en || ''}`)).map((d) => d.id))
-    setDrivers(((dr.data || []) as any[]).filter((x) => driverDepts.has(x.department_id)))
+    const dr = await supabase.rpc('list_drivers')
+    setDrivers(((dr.data || []) as any[]))
     const mine = (m.data || []).find((x: any) => x.employee_id === (profile?.employee_id || myEmp) && x.status === 'active')
     // keep a mission we just started in this session even when it belongs to another employee (HR case)
     setActive((prev: any) => {
@@ -279,7 +275,7 @@ export default function Missions() {
         {f.transport === 'driver' && <Field label={L10('اسم السائق (من قسم السائقين)', 'Driver (from the drivers department)')}>
           <select className="input" value={f.driver_name} onChange={(e: any) => setF({ ...f, driver_name: e.target.value })}>
             <option value="">{L10('اختر السائق', 'Pick a driver')}</option>
-            {drivers.map((d) => <option key={d.id} value={`${d.first_name} ${d.last_name}`.trim()}>{`${d.first_name} ${d.last_name}`.trim()}</option>)}
+            {drivers.map((d: any) => <option key={d.id} value={d.full_name}>{d.full_name}</option>)}
           </select>
           {drivers.length === 0 && <p className="mt-1 text-[11px] text-amber-600">{L10('مفيش موظفين في قسم السائقين — كلّم الـHR', 'No employees in the drivers department — ask HR')}</p>}
         </Field>}
