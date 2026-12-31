@@ -12,7 +12,7 @@ export default function Leave() {
   const { tenant, lang, profile, can } = useAuth(); const { t } = useI18n(); const toast = useToast()
   const [tab, setTab] = useState('requests')
   const [types, setTypes] = useState<any[]>([]); const [bal, setBal] = useState<any[]>([]); const [emps, setEmps] = useState<any[]>([]); const [loading, setLoading] = useState(true)
-  const [open, setOpen] = useState(false); const [form, setForm] = useState<any>({ type: 'leave', leave_type_id: '', from_date: '', to_date: '', reason: '', title: '' })
+  const [open, setOpen] = useState(false); const [noBalance, setNoBalance] = useState<null | 'leave' | 'permission'>(null); const [form, setForm] = useState<any>({ type: 'leave', leave_type_id: '', from_date: '', to_date: '', reason: '', title: '' })
 
   const load = async () => {
     const [ty, b, e] = await Promise.all([
@@ -33,7 +33,12 @@ export default function Leave() {
       tenant_id: tenant.id, employee_id: empId, type: form.type, leave_type_id: form.leave_type_id || null,
       title: form.title || `${form.type} request`, reason: form.reason, from_date: form.from_date || null, to_date: form.to_date || null, days, status: 'pending',
     })
-    if (error) return toast(error.message, 'err')
+    if (error) {
+      const m = error.message || ''
+      if (m.includes('leave_balance_exhausted')) { setNoBalance('leave'); setOpen(false); return }
+      if (m.includes('permission_quota_exhausted')) { setNoBalance('permission'); setOpen(false); return }
+      return toast(m, 'err')
+    }
     await supabase.from('audit_logs').insert({ tenant_id: tenant.id, actor_id: profile.id, actor_name: profile.full_name, action: 'request.created', entity: 'requests', detail: form.type })
     await notify({ tenantId: tenant.id, title: `New ${form.type} request from ${profile.full_name}`, titleAr: `طلب ${form.type} جديد من ${profile.full_name}`, kind: 'leave' })
     toast(t('common.saved')); setOpen(false); load()
@@ -83,5 +88,23 @@ export default function Leave() {
         <div className="flex justify-end gap-2"><button className="btn-outline text-xs" onClick={() => setOpen(false)}>{t('common.cancel')}</button><button className="btn-primary text-xs" onClick={submit}>{t('common.save')}</button></div>
       </div>
     </Modal>
+      <Modal open={!!noBalance} onClose={() => setNoBalance(null)} title={noBalance === 'permission' ? (lang === 'ar' ? 'الأذون خلصت' : 'No permissions left') : (lang === 'ar' ? 'الرصيد خلص' : 'No balance left')}>
+        <div className="space-y-4 text-center">
+          <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-brand-600/15 to-violet-500/15">
+            <CalendarDays size={28} className="text-brand-600" />
+          </div>
+          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+            {noBalance === 'permission'
+              ? (lang === 'ar' ? 'استخدمت الإذنين المسموحين لك هذا الشهر' : 'You already used your two permissions this month')
+              : (lang === 'ar' ? 'مفيش رصيد كفاية من نوع الإجازة ده' : 'Not enough balance for this leave type')}
+          </p>
+          <p className="text-xs leading-6 text-slate-500">
+            {noBalance === 'permission'
+              ? (lang === 'ar' ? 'لكل موظف إذنان شهريًا (صباحي أو مسائي) وبيتجدّدوا أول الشهر الجاي. لو محتاج أكتر كلّم الـHR.' : 'Each employee gets two permissions a month; they renew next month. Talk to HR if you need more.')
+              : (lang === 'ar' ? 'الرصيد المتاح بيظهر في كارت «رصيد الإجازات» في صفحتك. لو محتاج استثناء كلّم الـHR.' : 'Your available balance is on the leave balance card. Talk to HR if you need an exception.')}
+          </p>
+          <button className="btn-primary w-full text-xs" onClick={() => setNoBalance(null)}>{lang === 'ar' ? 'تمام، فهمت' : 'Got it'}</button>
+        </div>
+      </Modal>
   </div>
 }

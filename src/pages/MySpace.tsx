@@ -20,14 +20,18 @@ export default function MySpace({ tab }: { tab: string }) {
   if (loading) return <Spinner />
   if (!e) return <Card className="p-8 text-center text-sm text-slate-500">{lang === 'ar' ? 'هذا الحساب غير مرتبط بملف موظف.' : 'This account is not linked to an employee record.'}</Card>
   const cur = tenant?.currency || 'EGP'
+  const permLimit = Number(((tenant as any)?.settings?.leave_defaults?.permissions_per_month) ?? 2)
+  const thisMonth = new Date().toISOString().slice(0, 7)
+  const permUsed = reqs.filter((r: any) => r.type === 'permission' && ['pending', 'approved'].includes(r.status) && String(r.from_date || r.created_at || '').slice(0, 7) === thisMonth).length
   return <div className="space-y-4">
     <Card className="p-5"><div className="flex items-center gap-4"><Avatar name={`${e.first_name} ${e.last_name}`} url={e.photo_url} size={56} />
       <div><h1 className="text-lg font-extrabold">{lang === 'ar' ? `${e.first_name_ar || e.first_name} ${e.last_name_ar || e.last_name}` : `${e.first_name} ${e.last_name}`}</h1>
         <p className="text-xs text-slate-500">{e.job_title} · {e.code}</p></div>
       <div className="ms-auto flex gap-2"><Badge tone={statusTone(e.status)}>{t('common.' + e.status) || e.status}</Badge></div></div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label={t('emp.salary')} value={fmtMoney(e.basic_salary, cur, lang)} icon={<Wallet size={16} />} />
         <Stat label={t('leave.balance')} value={bal.reduce((a, b) => a + (Number(b.entitled) - Number(b.used)), 0)} sub={t('common.days')} icon={<CalendarDays size={16} />} tone="green" />
+        <Stat label={lang === 'ar' ? 'أذوني هذا الشهر' : 'My permissions this month'} value={`${permUsed} / ${permLimit}`} sub={lang === 'ar' ? 'إذن صباحي أو مسائي' : 'morning or evening'} icon={<Clock size={16} />} tone="amber" />
         <Stat label={t('nav.myTasks')} value={tasks.filter((x) => x.status !== 'done').length} icon={<FileText size={16} />} tone="amber" />
       </div>
     </Card>
@@ -35,7 +39,7 @@ export default function MySpace({ tab }: { tab: string }) {
       {att.map((a) => <tr key={a.id} className="row-hover"><td className="td">{fmtDate(a.date, lang)}</td><td className="td">{fmtTime(a.check_in)}</td><td className="td">{fmtTime(a.check_out)}</td><td className="td">{Math.round((a.worked_minutes || 0) / 60)}h</td><td className="td"><Badge tone={statusTone(a.status)}>{t('att.' + a.status)}</Badge></td></tr>)}
     </Table></Card>}
     {tab === 'leave' && <div className="grid gap-4 lg:grid-cols-2">
-      <Card><CardHead title={t('leave.balance')} /><div className="space-y-3 px-5 pb-5">{bal.map((b) => <div key={b.id}><div className="mb-1 flex justify-between text-xs"><span>{pick(b.leave_types || {}, 'name', lang)}</span><span className="font-bold">{Number(b.entitled) - Number(b.used)} / {b.entitled}</span></div><Progress value={(Number(b.entitled) - Number(b.used)) / Math.max(1, Number(b.entitled)) * 100} /></div>)}</div></Card>
+      <Card><CardHead title={t('leave.balance')} /><div className="space-y-3 px-5 pb-5">{bal.map((b) => <div key={b.id}><div className="mb-1 flex justify-between text-xs"><span>{pick(b.leave_types || {}, 'name', lang)}</span><span className="font-bold">{Number(b.entitled) - Number(b.used) - Number(b.pending || 0)} / {b.entitled}{Number(b.pending || 0) > 0 ? <span className="ms-1 text-[10px] font-normal text-amber-600">({Number(b.pending)} {lang === 'ar' ? 'معلّق' : 'pending'})</span> : null}</span></div><Progress value={(Number(b.entitled) - Number(b.used) - Number(b.pending || 0)) / Math.max(1, Number(b.entitled)) * 100} /></div>)}</div></Card>
       <Card><CardHead title={t('nav.myRequests')} /><Table head={[t('common.reason'), t('common.days'), t('common.status')]}>{reqs.map((r) => <tr key={r.id} className="row-hover"><td className="td">{r.title}</td><td className="td">{r.days || '—'}</td><td className="td"><Badge tone={statusTone(r.status)}>{t('common.' + r.status)}</Badge></td></tr>)}</Table></Card>
     </div>}
     {tab === 'payslips' && <Card><CardHead title={t('nav.myPayslips')} /><Table head={[t('common.month'), t('pay.gross'), t('pay.net'), t('common.status')]}>

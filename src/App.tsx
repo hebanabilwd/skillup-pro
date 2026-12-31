@@ -43,13 +43,21 @@ function Protected({ children }: { children: React.ReactNode }) {
   return <Layout>{children}</Layout>
 }
 
+function Home() {
+  const { role } = useAuth()
+  const key = ((role as any)?.key as string) || ''
+  const target = key === 'employee' ? '/app/me' : '/app/overview'
+  return <Navigate to={target} replace />
+}
+
 export default function App() {
   const { lang, setLang, session, loading } = useAuth()
   return <I18nProvider lang={lang} setLang={setLang}>
     <Routes>
       <Route path="/" element={loading ? <div className="grid min-h-full place-items-center"><Spinner /></div> : session ? <Navigate to="/app" replace /> : <Login />} />
       <Route path="/careers" element={<Careers />} />
-      <Route path="/app" element={<Protected><Dashboard /></Protected>} />
+      <Route path="/app" element={<Protected><Home /></Protected>} />
+      <Route path="/app/overview" element={<Protected><Dashboard /></Protected>} />
       <Route path="/app/employees" element={<Protected><Employees /></Protected>} />
       <Route path="/app/employees/:id" element={<Protected><EmployeeDetail /></Protected>} />
       <Route path="/app/attendance" element={<Protected><Attendance /></Protected>} />

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useI18n, pick } from '../lib/i18n'
@@ -7,7 +7,9 @@ import { Card, CardHead, Stat, Badge, statusTone, BarChart, Donut, LineChart, Av
 import { Users, UserCheck, CalendarDays, Inbox, Wallet, TrendingUp, Cake, Clock, ArrowRight, Megaphone, CheckSquare } from 'lucide-react'
 
 export default function Dashboard() {
-  const { tenant, profile, lang, can, isSuper } = useAuth()
+  const { tenant, profile, lang, can, isSuper, role } = useAuth()
+  const isDeptScoped = ['department_manager', 'team_leader'].includes(((role as any)?.key as string) || '')
+  const noDash = !can('dashboard.view') && !isDeptScoped
   const { t } = useI18n()
   const [loading, setLoading] = useState(true)
   const [d, setD] = useState<any>({ emps: [], deps: [], att: [], trend: [], reqs: [], run: null, anns: [], tasks: [] })
@@ -17,21 +19,37 @@ export default function Dashboard() {
     ;(async () => {
       const today = new Date().toISOString().slice(0, 10)
       const from = new Date(); from.setDate(from.getDate() - 20)
+      let depId: string | null = null
+      if (isDeptScoped && profile?.employee_id) {
+        const { data: me } = await supabase.from('employees').select('department_id').eq('id', profile.employee_id).maybeSingle()
+        depId = ((me as any)?.department_id as string) || null
+      }
       const [emps, deps, att, trend, reqs, run, anns, tasks] = await Promise.all([
-        supabase.from('employees').select('id,first_name,last_name,first_name_ar,last_name_ar,status,department_id,birth_date,join_date,basic_salary,photo_url'),
+        can('employees.view') ? supabase.from('employees').select('id,first_name,last_name,first_name_ar,last_name_ar,status,department_id,birth_date,join_date,basic_salary,photo_url') : Promise.resolve({ data: [] } as any),
         supabase.from('departments').select('id,name_en,name_ar'),
-        supabase.from('attendance').select('employee_id,status,date').eq('date', today),
-        supabase.from('attendance').select('date,status').gte('date', from.toISOString().slice(0, 10)),
-        supabase.from('requests').select('id,type,title,status,created_at,employee_id').eq('status', 'pending'),
-        supabase.from('payroll_runs').select('*').order('month', { ascending: false }).limit(1).maybeSingle(),
+        can('attendance.view') ? supabase.from('attendance').select('employee_id,status,date').eq('date', today) : Promise.resolve({ data: [] } as any),
+        can('attendance.view') ? supabase.from('attendance').select('date,status').gte('date', from.toISOString().slice(0, 10)) : Promise.resolve({ data: [] } as any),
+        can('requests.view') ? supabase.from('requests').select('id,type,title,status,created_at,employee_id').eq('status', 'pending') : Promise.resolve({ data: [] } as any),
+        can('payroll.view') ? supabase.from('payroll_runs').select('*').order('month', { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null } as any),
         supabase.from('announcements').select('*').order('published_at', { ascending: false }).limit(3),
         supabase.from('tasks').select('id,status,priority,due_date'),
       ])
-      setD({ emps: emps.data || [], deps: deps.data || [], att: att.data || [], trend: trend.data || [], reqs: reqs.data || [], run: run.data, anns: anns.data || [], tasks: tasks.data || [] })
+      const ids = depId ? new Set((emps.data || []).filter((x: any) => x.department_id === depId).map((x: any) => x.id)) : null
+      const sc = (rows: any[]) => (ids ? rows.filter((r: any) => ids.has(r.employee_id)) : rows)
+      setD({
+        emps: ids ? (emps.data || []).filter((x: any) => x.department_id === depId) : (emps.data || []),
+        deps: deps.data || [],
+        att: sc(att.data || []),
+        trend: trend.data || [],
+        reqs: sc(reqs.data || []),
+        run: run.data, anns: anns.data || [], tasks: tasks.data || [], depId,
+        depName: depId ? (((deps.data || []) as any[]).find((x: any) => x.id === depId) || {}) : null,
+      })
       setLoading(false)
     })()
-  }, [tenant])
+  }, [tenant, isDeptScoped, profile])
 
+  if (noDash) return <Navigate to="/app/me" replace />
   const m = useMemo(() => {
     const active = d.emps.filter((e: any) => e.status === 'active' || e.status === 'probation')
     const present = d.att.filter((a: any) => ['present', 'late', 'remote'].includes(a.status)).length
@@ -57,7 +75,8 @@ export default function Dashboard() {
   return <div className="space-y-5">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-xl font-extrabold tracking-tight">{t('nav.dashboard')}</h1>
+        <h1 className="text-xl font-extrabold tracking-tight">{d.depName ? (lang === 'ar' ? 'لوحة القسم' : 'Department dashboard') : t('nav.dashboard')}</h1>
+        {d.depName && <p className="text-xs font-semibold text-brand-600">{pick(d.depName, 'name', lang)}</p>}
         <p className="text-xs text-slate-500">{lang === 'ar' ? `مرحبًا ${profile?.full_name}` : `Welcome back, ${profile?.full_name}`} · {fmtDate(new Date().toISOString(), lang)}</p>
       </div>
       <div className="flex gap-2">
