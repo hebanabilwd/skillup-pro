@@ -99,8 +99,12 @@ export default function Missions() {
       supabase.from('employees').select('id,code,first_name,last_name').order('code'),
     ])
     setRows(m.data || []); setEmps(e.data || [])
-    const dr = await supabase.from('employees').select('id,first_name,last_name,departments(name_en,name_ar)').limit(500)
-    setDrivers(((dr.data || []) as any[]).filter((x) => /سائق|driver/i.test(`${x.departments?.name_ar || ''} ${x.departments?.name_en || ''}`)))
+    const [dr, dep] = await Promise.all([
+      supabase.from('employees').select('id,first_name,last_name,department_id').limit(500),
+      supabase.from('departments').select('id,name_en,name_ar'),
+    ])
+    const driverDepts = new Set(((dep.data || []) as any[]).filter((d) => /سائق|driver/i.test(`${d.name_ar || ''} ${d.name_en || ''}`)).map((d) => d.id))
+    setDrivers(((dr.data || []) as any[]).filter((x) => driverDepts.has(x.department_id)))
     const mine = (m.data || []).find((x: any) => x.employee_id === (profile?.employee_id || myEmp) && x.status === 'active')
     // keep a mission we just started in this session even when it belongs to another employee (HR case)
     setActive((prev: any) => {
