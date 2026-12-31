@@ -7,10 +7,10 @@ import { Card, CardHead, Spinner, Table, Badge, statusTone, fmtDate, fmtTime, fm
 import { CalendarDays, Clock, Wallet, FileText, User } from 'lucide-react'
 export default function MySpace({ tab }: { tab: string }) {
   const { profile, tenant, lang } = useAuth(); const { t } = useI18n()
-  const [e, setE] = useState<any>(null); const [att, setAtt] = useState<any[]>([]); const [bal, setBal] = useState<any[]>([]); const [reqs, setReqs] = useState<any[]>([]); const [pay, setPay] = useState<any[]>([]); const [tasks, setTasks] = useState<any[]>([]); const [mis, setMis] = useState<any[]>([]); const [nt, setNt] = useState<any[]>([]); const [loading, setLoading] = useState(true)
+  const [e, setE] = useState<any>(null); const [att, setAtt] = useState<any[]>([]); const [bal, setBal] = useState<any[]>([]); const [reqs, setReqs] = useState<any[]>([]); const [pay, setPay] = useState<any[]>([]); const [tasks, setTasks] = useState<any[]>([]); const [mis, setMis] = useState<any[]>([]); const [nt, setNt] = useState<any[]>([]); const [mmsg, setMmsg] = useState<any>(null) const [loading, setLoading] = useState(true)
   useEffect(() => { (async () => {
     if (!profile?.employee_id) { setLoading(false); return }
-    const [emp, a, b, r, p, tk, ms, nf] = await Promise.all([
+    const [emp, a, b, r, p, tk, ms, nf, mm] = await Promise.all([
       supabase.from('employees').select('*').eq('id', profile.employee_id).maybeSingle(),
       supabase.from('attendance').select('*').eq('employee_id', profile.employee_id).order('date', { ascending: false }).limit(20),
       supabase.from('leave_balances').select('*, leave_types(name_en,name_ar)').eq('employee_id', profile.employee_id),
@@ -18,8 +18,9 @@ export default function MySpace({ tab }: { tab: string }) {
       supabase.from('payroll_lines').select('*, payroll_runs(month,status)').eq('employee_id', profile.employee_id),
       supabase.from('tasks').select('*').eq('assignee_id', profile.employee_id),
       supabase.from('missions').select('id,status,client_name,place_address,starts_planned,created_at').eq('employee_id', profile.employee_id).order('created_at', { ascending: false }).limit(5),
-      supabase.from('notifications').select('id,title,title_ar,body,read_at,created_at').or(`profile_id.is.null,profile_id.eq.${profile.id}`).order('created_at', { ascending: false }).limit(5)])
-    setE(emp.data); setAtt(a.data || []); setBal(b.data || []); setReqs(r.data || []); setPay(p.data || []); setTasks(tk.data || []); setMis(ms.data || []); setNt(nf.data || []); setLoading(false) })() }, [profile])
+      supabase.from('notifications').select('id,title,title_ar,body,read_at,created_at').or(`profile_id.is.null,profile_id.eq.${profile.id}`).order('created_at', { ascending: false }).limit(5),
+      supabase.from('morning_message_log').select('id,read_at,message_id,morning_messages(body)').eq('profile_id', profile.id).eq('sent_for', new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })).maybeSingle()])
+    setE(emp.data); setAtt(a.data || []); setBal(b.data || []); setReqs(r.data || []); setPay(p.data || []); setTasks(tk.data || []); setMis(ms.data || []); setNt(nf.data || []); setMmsg(mm.data || null); setLoading(false) })() }, [profile])
   if (loading) return <Spinner />
   if (!e) return <Card className="p-8 text-center text-sm text-slate-500">{lang === 'ar' ? 'هذا الحساب غير مرتبط بملف موظف.' : 'This account is not linked to an employee record.'}</Card>
   const cur = tenant?.currency || 'EGP'
@@ -38,6 +39,16 @@ export default function MySpace({ tab }: { tab: string }) {
         <Stat label={t('nav.myTasks')} value={tasks.filter((x) => x.status !== 'done').length} icon={<FileText size={16} />} tone="amber" />
       </div>
     </Card>
+    {mmsg && <Card className="overflow-hidden border-amber-200/70 bg-gradient-to-l from-amber-50 via-white to-brand-50/60 dark:from-white/5 dark:via-transparent dark:to-white/5">
+      <div className="flex items-start gap-3 p-4">
+        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-500/15">☀️</div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">{lang === 'ar' ? 'رسالة الصباح' : 'Morning message'}</p>
+          <p className="mt-1 text-sm font-semibold leading-relaxed text-slate-700 dark:text-slate-200">{(mmsg as any).morning_messages?.body || ''}</p>
+        </div>
+        {!mmsg.read_at && <button onClick={async () => { await supabase.from('morning_message_log').update({ read_at: new Date().toISOString() }).eq('id', mmsg.id); setMmsg({ ...mmsg, read_at: new Date().toISOString() }) }} className="shrink-0 rounded-lg bg-white px-2 py-1 text-[11px] font-bold text-amber-700 shadow-sm dark:bg-white/10">{lang === 'ar' ? 'تم' : 'OK'}</button>}
+      </div>
+    </Card>}
     <div className="grid gap-4 lg:grid-cols-2">
       <Card><CardHead title={lang === 'ar' ? 'مأمورياتي' : 'My missions'} right={<Link to="/app/missions" className="text-xs font-semibold text-brand-600">{t('common.details')}</Link>} />
         <div className="px-5 pb-5">
