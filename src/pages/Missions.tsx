@@ -87,6 +87,8 @@ export default function Missions() {
   const [rejectFor, setRejectFor] = useState<any>(null)
   const [rejectNote, setRejectNote] = useState('')
   const [busy, setBusy] = useState(false); const [formError, setFormError] = useState('')
+  const [drivers, setDrivers] = useState<any[]>([])
+  const [showForm, setShowForm] = useState(false)
 
   const canManage = can('employees.manage')
   const canApprove = canManage || can('leave.approve')
@@ -97,6 +99,8 @@ export default function Missions() {
       supabase.from('employees').select('id,code,first_name,last_name').order('code'),
     ])
     setRows(m.data || []); setEmps(e.data || [])
+    const dr = await supabase.from('employees').select('id,first_name,last_name,departments(name_en,name_ar)').limit(500)
+    setDrivers(((dr.data || []) as any[]).filter((x) => /سائق|driver/i.test(`${x.departments?.name_ar || ''} ${x.departments?.name_en || ''}`)))
     const mine = (m.data || []).find((x: any) => x.employee_id === (profile?.employee_id || myEmp) && x.status === 'active')
     // keep a mission we just started in this session even when it belongs to another employee (HR case)
     setActive((prev: any) => {
@@ -133,7 +137,7 @@ export default function Missions() {
     if (error) { setFormError(error.message); return toast(error.message, 'err') }
     const { data: created } = await supabase.from('missions').select('*').eq('employee_id', empId).order('created_at', { ascending: false }).limit(1).maybeSingle()
     await supabase.from('audit_logs').insert({ tenant_id: tenant.id, actor_id: profile.id, actor_name: profile.full_name, action: startNow ? 'mission.started' : 'mission.drafted', entity: 'missions', entity_id: created?.id || null, detail: destination })
-    setFormError(''); setF({ client_name: '', place_address: '', starts_planned: '', transport: 'self', driver_name: '', purpose: '', employee_id: '' })
+    setFormError(''); setShowForm(false); setF({ client_name: '', place_address: '', starts_planned: '', transport: 'self', driver_name: '', purpose: '', employee_id: '' })
     if (startNow && created) {
       setActive(created)
       const nat = nativeApp()
@@ -195,7 +199,11 @@ export default function Missions() {
     setBusy(false)
     if (error) return toast(error.message, 'err')
     await supabase.from('audit_logs').insert({ tenant_id: tenant.id, actor_id: profile.id, actor_name: profile.full_name, action: 'mission.submitted', entity: 'missions', entity_id: reportFor.id, detail: `${reportFor.destination} · ${distance.toFixed(1)} km` })
-    await notify({ tenantId: tenant.id, title: `Mission report ready: ${reportFor.destination}`, titleAr: `تقرير مأمورية جاهز: ${reportFor.destination}`, body: `${empName(reportFor.employee_id)} · ${distance.toFixed(1)} km`, kind: 'mission' })
+    const { data: reviewers } = await supabase.from('profiles').select('id,roles(key)')
+    const targets = ((reviewers || []) as any[]).filter((r) => ['hr_director', 'department_manager', 'company_owner'].includes(r.roles?.key))
+    for (const r of targets) {
+      await notify({ tenantId: tenant.id, profileId: r.id, title: `Mission report ready: ${reportFor.destination}`, titleAr: `تقرير مأمورية جاهز: ${reportFor.destination}`, body: `${empName(reportFor.employee_id)} · ${distance.toFixed(1)} km`, kind: 'mission' })
+    }
     setReportFor(null); setRep({ expenses: '', notes: '', files: [] }); setActive(null); setPoints([])
     toast(L10('اترفعت للمدير للموافقة', 'Sent to the manager for approval')); load()
   }
@@ -213,6 +221,15 @@ export default function Missions() {
     })
     toast(t('common.saved')); setRejectFor(null); setRejectNote(''); setDetail(null); load()
   }
+
+  useEffect(() => {
+    if (!detail || detail.status !== 'active') return
+    const id = setInterval(async () => {
+      const { data } = await supabase.from('mission_points').select('lat,lon,accuracy,recorded_at').eq('mission_id', detail.id).order('recorded_at').limit(2000)
+      setDetailPts(((data || []) as any[]).map((p) => ({ lat: p.lat, lon: p.lon, accuracy: p.accuracy, at: new Date(p.recorded_at).getTime() })))
+    }, 15000)
+    return () => clearInterval(id)
+  }, [detail])
 
   const openDetail = async (m: any) => {
     setDetail(m); setDetailPts([])
@@ -237,14 +254,31 @@ export default function Missions() {
         <p className="text-xs text-slate-500">{canManage ? L10('مأموريات الموظفين: المسار، المدة، والتقرير والموافقة', 'Employee missions: route, duration, report and approval') : L10('ابدأ مأمورية، سجّل مسارك، واكتب تقريرك وابعته للمدير', 'Start a mission, record your route, write your report and send it to your manager')}</p></div>
     </div>
 
-    {!canManage && !active && <Card>
-      <CardHead title={L10('مأمورية جديدة', 'New mission')} sub={L10('املأ الجهة والمكان والسبب، وبعدها اضغط ابدأ', 'Fill in the client, place and purpose, then press start')} />
+    {!canManage && !active && !showForm && <Card className="border-brand-200/70 bg-gradient-to-l from-brand-50/70 to-white dark:from-white/5 dark:to-transparent">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="flex items-center gap-3">
+          <div className="grid h-11 w-11 place-items-center rounded-xl bg-brand-600 text-white"><Navigation size={20} /></div>
+          <div><p className="text-sm font-extrabold">{L10('ابدأ مأمورية جديدة', 'Start a new mission')}</p>
+            <p className="text-[11px] text-slate-500">{L10('اكتب المكان والسبب، وسجّل مسارك لحد ما ترجع', 'Add the place and purpose, and record your route until you are back')}</p></div>
+        </div>
+        <button onClick={() => setShowForm(true)} className="btn-primary text-xs"><Navigation size={14} />{L10('ابدأ مأمورية', 'Start mission')}</button>
+      </div>
+    </Card>}
+
+    {!canManage && !active && showForm && <Card>
+      <CardHead title={L10('مأمورية جديدة', 'New mission')} right={<button onClick={() => setShowForm(false)} className="btn-ghost text-xs text-slate-500">{L10('إلغاء', 'Cancel')}</button>} sub={L10('املأ الجهة والمكان والسبب، وبعدها اضغط ابدأ', 'Fill in the client, place and purpose, then press start')} />
       <div className="grid gap-3 px-4 pb-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label={L10('اسم الجهة / العميل', 'Client / site')}><Input value={f.client_name} onChange={(e: any) => setF({ ...f, client_name: e.target.value })} placeholder={L10('مثال: شركة النور', 'e.g. Al Nour Co.')} /></Field>
         <Field label={L10('المكان (العنوان)', 'Place (address)')}><Input value={f.place_address} onChange={(e: any) => setF({ ...f, place_address: e.target.value })} placeholder={L10('مدينة نصر، عباس العقاد', 'Nasr City, Abbas El Akkad')} /></Field>
         <Field label={L10('تاريخ ووقت البداية', 'Start date & time')}><Input type="datetime-local" value={f.starts_planned} onChange={(e: any) => setF({ ...f, starts_planned: e.target.value })} /></Field>
         <Field label={L10('الذهاب', 'Transport')}><select className="input" value={f.transport} onChange={(e: any) => setF({ ...f, transport: e.target.value })}><option value="self">{L10('بالذاتي (عربيتي)', 'Own car')}</option><option value="driver">{L10('مع سائق', 'With a driver')}</option></select></Field>
-        {f.transport === 'driver' && <Field label={L10('اسم السائق', 'Driver name')}><Input value={f.driver_name} onChange={(e: any) => setF({ ...f, driver_name: e.target.value })} /></Field>}
+        {f.transport === 'driver' && <Field label={L10('اسم السائق (من قسم السائقين)', 'Driver (from the drivers department)')}>
+          <select className="input" value={f.driver_name} onChange={(e: any) => setF({ ...f, driver_name: e.target.value })}>
+            <option value="">{L10('اختر السائق', 'Pick a driver')}</option>
+            {drivers.map((d) => <option key={d.id} value={`${d.first_name} ${d.last_name}`.trim()}>{`${d.first_name} ${d.last_name}`.trim()}</option>)}
+          </select>
+          {drivers.length === 0 && <p className="mt-1 text-[11px] text-amber-600">{L10('مفيش موظفين في قسم السائقين — كلّم الـHR', 'No employees in the drivers department — ask HR')}</p>}
+        </Field>}
         <Field label={L10('سبب المأمورية', 'Purpose')}><Input value={f.purpose} onChange={(e: any) => setF({ ...f, purpose: e.target.value })} placeholder={L10('زيارة عميل', 'Client visit')} /></Field>
         <div className="flex items-end gap-2">
           <button onClick={() => createMission(true)} disabled={busy} className="btn-primary flex-1 text-xs"><Navigation size={14} />{L10('ابدأ مأمورية', 'Start mission')}</button>
@@ -315,7 +349,7 @@ export default function Missions() {
           <span>{L10('النهاية', 'End')}: <b>{cairoTime(new Date().toISOString(), lang)}</b></span>
           <span className="col-span-2">{L10('الذهاب', 'Transport')}: <b>{reportFor?.transport === 'driver' ? L10('مع سائق', 'Driver') + (reportFor?.driver_name ? ` (${reportFor.driver_name})` : '') : L10('بالذاتي', 'Own car')}</b></span>
         </div>
-        <Field label={L10('ملاحظات التقرير', 'Report notes')} hint={L10('اكتب اللي حصل في المأمورية — الـHR هيشوفها مع التقرير', 'What happened on the mission — HR sees it with the report')}>
+        <Field label={L10('فيدباك المأمورية', 'Mission feedback')} hint={L10('اكتب اللي حصل في المأمورية — التقرير بيروح لمديرك والـHR', 'What happened on the mission — the report goes to your manager and HR')}>
           <textarea className="input min-h-28" value={rep.notes} onChange={(e: any) => setRep({ ...rep, notes: e.target.value })} placeholder={L10('مثال: قابلت العميل، اتفقنا على عرض السعر الأسبوع الجاي', 'e.g. Met the client, agreed on a quote next week')} />
         </Field>
         <div>
