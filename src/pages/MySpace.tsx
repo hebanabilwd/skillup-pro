@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useI18n, pick } from '../lib/i18n'
@@ -6,17 +7,19 @@ import { Card, CardHead, Spinner, Table, Badge, statusTone, fmtDate, fmtTime, fm
 import { CalendarDays, Clock, Wallet, FileText, User } from 'lucide-react'
 export default function MySpace({ tab }: { tab: string }) {
   const { profile, tenant, lang } = useAuth(); const { t } = useI18n()
-  const [e, setE] = useState<any>(null); const [att, setAtt] = useState<any[]>([]); const [bal, setBal] = useState<any[]>([]); const [reqs, setReqs] = useState<any[]>([]); const [pay, setPay] = useState<any[]>([]); const [tasks, setTasks] = useState<any[]>([]); const [loading, setLoading] = useState(true)
+  const [e, setE] = useState<any>(null); const [att, setAtt] = useState<any[]>([]); const [bal, setBal] = useState<any[]>([]); const [reqs, setReqs] = useState<any[]>([]); const [pay, setPay] = useState<any[]>([]); const [tasks, setTasks] = useState<any[]>([]); const [mis, setMis] = useState<any[]>([]); const [nt, setNt] = useState<any[]>([]); const [loading, setLoading] = useState(true)
   useEffect(() => { (async () => {
     if (!profile?.employee_id) { setLoading(false); return }
-    const [emp, a, b, r, p, tk] = await Promise.all([
+    const [emp, a, b, r, p, tk, ms, nf] = await Promise.all([
       supabase.from('employees').select('*').eq('id', profile.employee_id).maybeSingle(),
       supabase.from('attendance').select('*').eq('employee_id', profile.employee_id).order('date', { ascending: false }).limit(20),
       supabase.from('leave_balances').select('*, leave_types(name_en,name_ar)').eq('employee_id', profile.employee_id),
       supabase.from('requests').select('*').eq('employee_id', profile.employee_id).order('created_at', { ascending: false }),
       supabase.from('payroll_lines').select('*, payroll_runs(month,status)').eq('employee_id', profile.employee_id),
-      supabase.from('tasks').select('*').eq('assignee_id', profile.employee_id)])
-    setE(emp.data); setAtt(a.data || []); setBal(b.data || []); setReqs(r.data || []); setPay(p.data || []); setTasks(tk.data || []); setLoading(false) })() }, [profile])
+      supabase.from('tasks').select('*').eq('assignee_id', profile.employee_id),
+      supabase.from('missions').select('id,status,client_name,place_address,starts_planned,created_at').eq('employee_id', profile.employee_id).order('created_at', { ascending: false }).limit(5),
+      supabase.from('notifications').select('id,title,title_ar,body,read_at,created_at').or(`profile_id.is.null,profile_id.eq.${profile.id}`).order('created_at', { ascending: false }).limit(5)])
+    setE(emp.data); setAtt(a.data || []); setBal(b.data || []); setReqs(r.data || []); setPay(p.data || []); setTasks(tk.data || []); setMis(ms.data || []); setNt(nf.data || []); setLoading(false) })() }, [profile])
   if (loading) return <Spinner />
   if (!e) return <Card className="p-8 text-center text-sm text-slate-500">{lang === 'ar' ? 'هذا الحساب غير مرتبط بملف موظف.' : 'This account is not linked to an employee record.'}</Card>
   const cur = tenant?.currency || 'EGP'
@@ -35,6 +38,32 @@ export default function MySpace({ tab }: { tab: string }) {
         <Stat label={t('nav.myTasks')} value={tasks.filter((x) => x.status !== 'done').length} icon={<FileText size={16} />} tone="amber" />
       </div>
     </Card>
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card><CardHead title={lang === 'ar' ? 'مأمورياتي' : 'My missions'} right={<Link to="/app/missions" className="text-xs font-semibold text-brand-600">{t('common.details')}</Link>} />
+        <div className="px-5 pb-5">
+          {(() => { const act = mis.find((x: any) => x.status === 'active'); const last = mis.filter((x: any) => x.status !== 'active')[0]
+            return <div className="space-y-3">
+              {act ? <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+                <div className="flex items-center gap-2"><Badge tone="green">{lang === 'ar' ? 'شغالة دلوقتي' : 'Active now'}</Badge><span className="text-xs text-slate-500">{fmtDate(act.created_at, lang)}</span></div>
+                <p className="mt-1 text-sm font-bold">{act.client_name || act.purpose || '-'}</p>
+                <p className="text-xs text-slate-500">{act.place_address || '-'}</p></div>
+              : <p className="text-xs text-slate-500">{lang === 'ar' ? 'مفيش مأمورية شغالة دلوقتي.' : 'No active mission right now.'}</p>}
+              {last ? <div className="rounded-xl border border-slate-200 p-3">
+                <div className="flex items-center gap-2"><Badge tone={statusTone(last.status)}>{last.status}</Badge><span className="text-xs text-slate-500">{fmtDate(last.created_at, lang)}</span></div>
+                <p className="mt-1 text-sm font-semibold">{last.client_name || last.purpose || '-'}</p>
+                <p className="text-xs text-slate-500">{last.place_address || '-'}</p></div>
+              : <p className="text-xs text-slate-500">{lang === 'ar' ? 'مفيش مأموريات سابقة.' : 'No past missions.'}</p>}
+            </div> })()}
+        </div></Card>
+      <Card><CardHead title={lang === 'ar' ? 'آخر الإشعارات' : 'Latest notifications'} right={<Link to="/app/notifications" className="text-xs font-semibold text-brand-600">{t('common.details')}</Link>} />
+        <div className="px-2 pb-3">
+          {nt.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">{lang === 'ar' ? 'مفيش إشعارات.' : 'No notifications.'}</p>}
+          {nt.map((n: any) => <Link key={n.id} to="/app/notifications" className={`block rounded-lg px-3 py-2 hover:bg-slate-50 ${n.read_at ? '' : 'bg-brand-50/60'}`}>
+            <p className="text-sm font-semibold">{lang === 'ar' ? (n.title_ar || n.title) : n.title}</p>
+            <p className="truncate text-xs text-slate-500">{n.body || ''}</p>
+            <p className="text-[10px] text-slate-400">{fmtDate(n.created_at, lang)}</p></Link>)}
+        </div></Card>
+    </div>
     {tab === 'attendance' && <Card><CardHead title={t('nav.myAttendance')} /><Table head={[t('common.date'), t('att.checkIn'), t('att.checkOut'), t('att.worked'), t('common.status')]}>
       {att.map((a) => <tr key={a.id} className="row-hover"><td className="td">{fmtDate(a.date, lang)}</td><td className="td">{fmtTime(a.check_in)}</td><td className="td">{fmtTime(a.check_out)}</td><td className="td">{Math.round((a.worked_minutes || 0) / 60)}h</td><td className="td"><Badge tone={statusTone(a.status)}>{t('att.' + a.status)}</Badge></td></tr>)}
     </Table></Card>}
