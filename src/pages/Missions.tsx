@@ -123,7 +123,7 @@ export default function Missions() {
     const empId = f.employee_id || myEmp
     if (!empId) return toast(L10('الحساب مش مربوط بموظف', 'This account is not linked to an employee'), 'err')
     if (startNow && myActiveElsewhere) return toast(L10('عندك مأمورية شغالة بالفعل — أنهيها الأول', 'You already have a running mission — end it first'), 'err')
-    const destination = f.destination?.trim() || `${L10('مأمورية', 'Mission')} ${new Date().toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB')}`
+    const destination = f.client_name?.trim() || f.place_address?.trim() || `${L10('مأمورية', 'Mission')} ${new Date().toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB')}`
     setBusy(true)
     const { error } = await supabase.from('missions').insert({
       tenant_id: tenant.id, employee_id: empId, destination, purpose: f.purpose || null,
