@@ -16,7 +16,7 @@ type Item = { to: string; key: string; icon: any; perm?: string }
 
 const groups: { label?: string; items: Item[] }[] = [
   { items: [
-    { to: '/app', key: 'nav.dashboard', icon: LayoutDashboard },
+    { to: '/app/overview', key: 'nav.dashboard', icon: LayoutDashboard, perm: 'dashboard.view' },
     { to: '/app/employees', key: 'nav.employees', icon: Users, perm: 'employees.view' },
     { to: '/app/attendance', key: 'nav.attendance', icon: Clock, perm: 'attendance.view' },
     { to: '/app/leave', key: 'nav.leave', icon: CalendarDays, perm: 'leave.view' },

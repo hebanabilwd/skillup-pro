@@ -44,7 +44,8 @@ function Protected({ children }: { children: React.ReactNode }) {
 }
 
 function Home() {
-  const { role } = useAuth()
+  const { role, loading } = useAuth()
+  if (loading || !role) return <div className="grid min-h-full place-items-center"><Spinner /></div>
   const key = ((role as any)?.key as string) || ''
   const target = key === 'employee' ? '/app/me' : '/app/overview'
   return <Navigate to={target} replace />
