@@ -52,7 +52,7 @@ export default function MySpace({ tab }: { tab: string }) {
       <div className="flex flex-wrap items-start gap-3 p-4">
         <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-600 text-white"><Megaphone size={18} /></div>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2"><p className="text-[11px] font-bold text-brand-700 dark:text-brand-400">{lang === 'ar' ? 'قرار جديد من الشركة' : 'New company decision'}</p><Badge tone="red">{lang === 'ar' ? 'جديد' : 'New'}</Badge></div>
+          <div className="flex items-center gap-2"><p className="text-[11px] font-bold text-brand-700 dark:text-brand-400">{lang === 'ar' ? 'قرار جديد من الشركة' : 'New company decision'}</p><Badge tone="violet">{lang === 'ar' ? 'جديد' : 'New'}</Badge></div>
           <p className="mt-1 text-sm font-extrabold">{lang === 'ar' ? (rule.title_ar || rule.title) : rule.title}</p>
           <p className="mt-1 line-clamp-2 text-xs text-slate-500">{lang === 'ar' ? (rule.body_ar || rule.body) : (rule.body || rule.body_ar)}</p>
         </div>

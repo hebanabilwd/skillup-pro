@@ -77,7 +77,7 @@ export default function CompanyRules() {
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <p className="truncate text-sm font-extrabold">{lang === 'ar' ? (r.title_ar || r.title) : r.title}</p>
-              {!reads.has(r.id) && <Badge tone="red">{L('جديد', 'New')}</Badge>}
+              {!reads.has(r.id) && <Badge tone="violet">{L('جديد', 'New')}</Badge>}
               {r.attachment_path && <Paperclip size={13} className="text-slate-400" />}
             </div>
             <p className="mt-1 line-clamp-2 text-xs text-slate-500">{lang === 'ar' ? (r.body_ar || r.body) : (r.body || r.body_ar)}</p>
