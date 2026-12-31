@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react'
-import * as XLSX from 'xlsx'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
@@ -29,7 +28,7 @@ const mapHeader = (h: string) => {
 }
 const parseDate = (v: any) => {
   if (!v) return null
-  if (typeof v === 'number') { const d = XLSX.SSF.parse_date_code(v); if (d) return `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}` }
+  if (typeof v === 'number') { const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000); if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10) }
   const s = String(v).trim()
   const m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/)
   if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` }
@@ -46,6 +45,7 @@ export default function ImportEmployees({ open, onClose, deps, existingCodes, on
   const reset = () => { setStep('file'); setRows([]); setFileName(''); setResult({ imported: 0, failed: [] }) }
 
   const readFile = async (file: File) => {
+    const XLSX = await import('xlsx')
     setFileName(file.name)
     const buf = await file.arrayBuffer()
     const isCsv = /\.(csv|txt)$/i.test(file.name) || file.type === 'text/csv'

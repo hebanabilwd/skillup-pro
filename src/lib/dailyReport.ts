@@ -1,6 +1,4 @@
-import html2canvas from 'html2canvas'
-import { jsPDF } from 'jspdf'
-import * as XLSX from 'xlsx'
+import type { jsPDF as JsPdf } from 'jspdf'
 
 export type DailyRow = {
   code: string; name: string; department: string
@@ -80,7 +78,8 @@ export function buildReportNode(d: DailyReportInput): HTMLElement {
   return el
 }
 
-export async function buildPdf(d: DailyReportInput): Promise<{ pdf: jsPDF; pages: number }> {
+export async function buildPdf(d: DailyReportInput): Promise<{ pdf: JsPdf; pages: number }> {
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')])
   const node = buildReportNode(d)
   const holder = document.createElement('div')
   holder.style.cssText = 'position:fixed;left:-10000px;top:0;background:#fff;z-index:-1'
@@ -131,7 +130,8 @@ export async function openPdf(d: DailyReportInput): Promise<string> {
   return String(pdf.output('bloburl'))
 }
 
-export function downloadXlsx(d: DailyReportInput) {
+export async function downloadXlsx(d: DailyReportInput) {
+  const XLSX = await import('xlsx')
   const ar = d.lang === 'ar'
   const head = d.head || (ar ? ['الكود', 'الاسم'] : ['Code', 'Employee'])
   const data = [head, ...d.rows]

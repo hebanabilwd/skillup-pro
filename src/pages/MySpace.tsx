@@ -7,7 +7,7 @@ import { Card, CardHead, Spinner, Table, Badge, statusTone, fmtDate, fmtTime, fm
 import { CalendarDays, Clock, Wallet, FileText, User } from 'lucide-react'
 export default function MySpace({ tab }: { tab: string }) {
   const { profile, tenant, lang } = useAuth(); const { t } = useI18n()
-  const [e, setE] = useState<any>(null); const [att, setAtt] = useState<any[]>([]); const [bal, setBal] = useState<any[]>([]); const [reqs, setReqs] = useState<any[]>([]); const [pay, setPay] = useState<any[]>([]); const [tasks, setTasks] = useState<any[]>([]); const [mis, setMis] = useState<any[]>([]); const [nt, setNt] = useState<any[]>([]); const [mmsg, setMmsg] = useState<any>(null) const [loading, setLoading] = useState(true)
+  const [e, setE] = useState<any>(null); const [att, setAtt] = useState<any[]>([]); const [bal, setBal] = useState<any[]>([]); const [reqs, setReqs] = useState<any[]>([]); const [pay, setPay] = useState<any[]>([]); const [tasks, setTasks] = useState<any[]>([]); const [mis, setMis] = useState<any[]>([]); const [nt, setNt] = useState<any[]>([]); const [mmsg, setMmsg] = useState<any>(null); const [loading, setLoading] = useState(true)
   useEffect(() => { (async () => {
     if (!profile?.employee_id) { setLoading(false); return }
     const [emp, a, b, r, p, tk, ms, nf, mm] = await Promise.all([
