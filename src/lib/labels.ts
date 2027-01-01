@@ -47,5 +47,23 @@ const ACTIONS: Record<string, [string, string]> = {
   'attendance.rejected': ['رفض تصحيح حضور', 'Attendance correction rejected'],
 }
 
+const ENTITIES: Record<string, [string, string]> = {
+  missions: ['المأموريات', 'Missions'],
+  requests: ['الطلبات', 'Requests'],
+  documents: ['المستندات', 'Documents'],
+  profiles: ['الحسابات', 'Accounts'],
+  employees: ['الموظفين', 'Employees'],
+  departments: ['الإدارات', 'Departments'],
+  attendance: ['الحضور', 'Attendance'],
+  attendance_corrections: ['تصحيحات الحضور', 'Attendance corrections'],
+  payroll_runs: ['مسيرات الرواتب', 'Payroll runs'],
+  company_rules: ['قوانين الشركة', 'Company rules'],
+  holidays: ['الأعياد والعطلات', 'Holidays'],
+  roles: ['الأدوار', 'Roles'],
+  announcements: ['الإعلانات', 'Announcements'],
+  leave_balances: ['أرصدة الإجازات', 'Leave balances'],
+}
+
+export const entityLabel = (k: string, lang: string) => { const m = ENTITIES[k]; return m ? (lang === 'ar' ? m[0] : m[1]) : k }
 export const permLabel = (k: string, lang: string) => { const m = PERMS[k]; return m ? (lang === 'ar' ? m[0] : m[1]) : k }
 export const actionLabel = (k: string, lang: string) => { const m = ACTIONS[k]; return m ? (lang === 'ar' ? m[0] : m[1]) : k }
