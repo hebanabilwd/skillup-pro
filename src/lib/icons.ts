@@ -75,3 +75,6 @@ export { default as UserX } from '../../node_modules/lucide-react/dist/esm/icons
 export { default as Users } from '../../node_modules/lucide-react/dist/esm/icons/users.mjs'
 export { default as Wallet } from '../../node_modules/lucide-react/dist/esm/icons/wallet.mjs'
 export { default as X } from '../../node_modules/lucide-react/dist/esm/icons/x.mjs'
+
+export { default as CalendarOff } from '../../node_modules/lucide-react/dist/esm/icons/calendar-off.mjs'
+export { default as Info } from '../../node_modules/lucide-react/dist/esm/icons/info.mjs'

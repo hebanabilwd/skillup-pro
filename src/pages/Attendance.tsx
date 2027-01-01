@@ -23,7 +23,7 @@ export default function Attendance() {
       supabase.from('attendance').select('employee_id,status,worked_minutes,late_minutes,overtime_minutes').gte('date', from.toISOString().slice(0, 10)),
       supabase.from('shifts').select('*').order('start_time'),
       supabase.from('attendance_corrections').select('*, employees(first_name,last_name,code)').order('created_at', { ascending: false }),
-      supabase.from('holidays').select('day,name_ar,name_en,estimated').gte('day', `${date.slice(0, 4)}-01-01`).lte('day', `${date.slice(0, 4)}-12-31`),
+      supabase.from('holidays').select('day,name_ar,name_en,estimated,is_workday').gte('day', `${date.slice(0, 4)}-01-01`).lte('day', `${date.slice(0, 4)}-12-31`),
     ])
     setAllEmps(e.data || []); setRecs(r.data || []); setMonth(m.data || []); setShifts(sh.data || []); setCorr(co.data || []); setHols(ho.data || []); setLoading(false)
   }
@@ -32,7 +32,7 @@ export default function Attendance() {
 
   const holidayMap = useMemo(() => { const m: Record<string, any> = {}; hols.forEach((h) => { m[h.day] = h }); return m }, [hols])
   // A day nobody is expected to work: Friday/Saturday, or an official holiday. Never count it as absence.
-  const isOff = (d: string) => { const wd = new Date(d + 'T00:00:00').getDay(); return wd === 5 || wd === 6 || !!holidayMap[d] }
+  const isOff = (d: string) => { const h = holidayMap[d]; if (h) return !h.is_workday; const wd = new Date(d + 'T00:00:00').getDay(); return wd === 5 || wd === 6 }
   const visibleEmps = can('employees.view') ? allEmps : allEmps.filter((e) => e.id === profile.employee_id)
   const summary = useMemo(() => {
     const present = recs.filter((r) => ['present', 'late', 'remote'].includes(r.status)).length

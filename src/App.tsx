@@ -27,6 +27,7 @@ import Audit from './pages/Audit'
 import Org from './pages/Org'
 import MySpace from './pages/MySpace'
 import CompanyRules from './pages/CompanyRules'
+import Holidays from './pages/Holidays'
 import Platform from './pages/Platform'
 import Onboarding from './pages/Onboarding'
 import Careers from './pages/Careers'
@@ -74,6 +75,7 @@ export default function App() {
       <Route path="/app/documents" element={<Protected><Documents /></Protected>} />
       <Route path="/app/announcements" element={<Protected><Announcements /></Protected>} />
       <Route path="/app/rules" element={<Protected><CompanyRules /></Protected>} />
+      <Route path="/app/holidays" element={<Protected><Holidays /></Protected>} />
       <Route path="/app/notifications" element={<Protected><Notifications /></Protected>} />
       <Route path="/app/missions" element={<Protected><Missions /></Protected>} />
       <Route path="/app/reports" element={<Protected><Reports /></Protected>} />

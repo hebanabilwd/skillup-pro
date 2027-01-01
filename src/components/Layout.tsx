@@ -42,6 +42,7 @@ const groups: { label?: string; items: Item[] }[] = [
     { to: '/app/roles', key: 'nav.roles', icon: ShieldCheck, perm: 'settings.manage' },
     { to: '/app/audit', key: 'nav.audit', icon: ScrollText, perm: 'audit.view' },
     { to: '/app/settings', key: 'nav.settings', icon: Settings, perm: 'settings.view' },
+    { to: '/app/holidays', key: 'nav.holidays', icon: CalendarOff, perm: 'employees.view' },
   ] },
 ]
 const platformGroups: { label?: string; items: Item[] }[] = [

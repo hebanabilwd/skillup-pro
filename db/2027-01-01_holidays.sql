@@ -6,6 +6,7 @@ create table if not exists public.holidays (
   name_ar text not null,
   name_en text,
   estimated boolean not null default false,
+  is_workday boolean not null default false, -- true = HR says this day IS a working day (beats the weekend rule)
   created_at timestamptz not null default now(),
   unique (tenant_id, day)
 );
@@ -21,6 +22,7 @@ create policy holidays_write on public.holidays for all using (tenant_id = publi
 -- Egypt, 2027. Fixed national days are certain; the Islamic ones follow the moon sighting,
 -- so they are stored as estimates and HR can edit the date.
 insert into public.holidays (tenant_id, day, name_ar, name_en, estimated) values
+  ('20000000-0000-0000-0000-000000000001','2027-01-01','رأس السنة الميلادية','New Year''s Day',false),
   ('20000000-0000-0000-0000-000000000001','2027-01-07','عيد الميلاد المجيد','Coptic Christmas',false),
   ('20000000-0000-0000-0000-000000000001','2027-01-25','عيد الشرطة وثورة ٢٥ يناير','Police Day & January 25 Revolution',false),
   ('20000000-0000-0000-0000-000000000001','2027-03-20','عيد الفطر (تقديري)','Eid al-Fitr (estimated)',true),

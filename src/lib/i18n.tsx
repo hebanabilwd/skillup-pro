@@ -30,6 +30,7 @@ const dict: Record<string, [string, string]> = {
   'nav.audit': ['Audit log', 'سجل النشاط'],
   'nav.logs': ['Audit log', 'سجل النشاط'],
   'nav.settings': ['Settings', 'الإعدادات'],
+  'nav.holidays': ['Holidays', 'الأعياد والعطلات'],
   'nav.platform': ['Platform', 'المنصة'],
   'nav.companies': ['Companies', 'الشركات'],
   'nav.plans': ['Plans', 'الخطط'],
