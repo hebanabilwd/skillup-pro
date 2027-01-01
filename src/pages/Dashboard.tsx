@@ -85,6 +85,19 @@ export default function Dashboard() {
       </div>
     </div>
 
+    {can('payroll.view') && !(Number(d.run?.total_net) > 0) && (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+        <div className="flex items-start gap-2">
+          <Wallet size={18} className="mt-0.5 shrink-0" />
+          <div>
+            <p className="text-sm font-bold">{lang === 'ar' ? 'المرتبات لسه مش متسجّلة' : 'Payroll is not recorded yet'}</p>
+            <p className="text-[11px] leading-5">{lang === 'ar' ? 'كل أرقام المرتبات في الشاشات والتقارير بتطلع صفر لأن مفيش دورة رواتب متسجّلة — مش معناها إن المرتبات صفر. سجّل مرتبات الشهر الأول عشان الأرقام تبقى حقيقية.' : 'Every payroll number on the screens and reports shows zero because no payroll run exists — that does not mean salaries are zero. Record the first run to make the numbers real.'}</p>
+          </div>
+        </div>
+        <Link to="/app/payroll" className="btn-primary text-xs">{lang === 'ar' ? 'افتح المرتبات' : 'Open payroll'}<ArrowRight size={14} className="rtl:rotate-180" /></Link>
+      </div>
+    )}
+
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <Stat label={t('dash.totalEmployees')} value={d.emps.length} sub={`${m.active.length} ${t('common.active')}`} icon={<Users size={18} />} />
       <Stat label={t('dash.presentToday')} value={m.present} sub={`${m.late} ${t('att.late')} · ${m.absent} ${t('att.absent')}`} icon={<UserCheck size={18} />} tone="green" />

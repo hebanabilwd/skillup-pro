@@ -19,16 +19,18 @@ export default function Reports() {
   const [tasks, setTasks] = useState<any[]>([])
   const [emps, setEmps] = useState<any[]>([]); const [att, setAtt] = useState<any[]>([]); const [reqs, setReqs] = useState<any[]>([])
   const [lines, setLines] = useState<any[]>([]); const [deps, setDeps] = useState<any[]>([])
+  const [hols, setHols] = useState<any[]>([])
 
   useEffect(() => { (async () => {
-    const [e, a, r, l, d, tk] = await Promise.all([
+    const [e, a, r, l, d, tk, ho] = await Promise.all([
       supabase.from('employees').select('id,first_name,last_name,code,department_id,status,basic_salary,join_date'),
       supabase.from('attendance').select('*').gte('date', from).lte('date', to).order('date'),
       supabase.from('requests').select('*').gte('from_date', from),
       supabase.from('payroll_lines').select('*, payroll_runs(month,status)'),
       supabase.from('departments').select('*'),
-      supabase.from('tasks').select('id,title,assignee_id,status,due_date')])
-    setEmps(e.data || []); setAtt(a.data || []); setReqs(r.data || []); setLines(l.data || []); setDeps(d.data || []); setTasks(tk.data || []); setLoading(false) })() }, [from, to])
+      supabase.from('tasks').select('id,title,assignee_id,status,due_date'),
+      supabase.from('holidays').select('day,name_ar,name_en,is_workday').gte('day', from).lte('day', to)])
+    setEmps(e.data || []); setAtt(a.data || []); setReqs(r.data || []); setLines(l.data || []); setDeps(d.data || []); setTasks(tk.data || []); setHols(ho.data || []); setLoading(false) })() }, [from, to])
 
   const cur = tenant?.currency || 'EGP'
   const L = (k: string, en: string) => (lang === 'ar' ? k : en)
@@ -40,7 +42,9 @@ export default function Reports() {
   const reqF = reqs.filter((r) => ids.has(r.employee_id))
   const linesF = lines.filter((l) => ids.has(l.employee_id))
   const leaveReqs = reqF.filter((r) => r.type === 'leave')
-  const absences = attF.filter((a) => a.status === 'absent')
+  const holidaySet = new Set(hols.filter((h) => !h.is_workday).map((h) => h.day))
+  // A day HR saved as an official holiday is never absence, whatever a stale row says.
+  const absences = attF.filter((a) => a.status === 'absent' && !holidaySet.has(a.date))
   const lates = attF.filter((a) => (a.late_minutes || 0) > 0 || a.status === 'late')
   const terminated = scope.filter((e) => ['terminated', 'archived'].includes(e.status))
   const byDept = deps.map((d) => ({ label: pick(d, 'name', lang).slice(0, 12), value: emps.filter((e) => e.department_id === d.id).length })).filter((x) => x.value)
@@ -187,6 +191,7 @@ export default function Reports() {
     {tab === 'absence' && <Card><CardHead title={L('الغياب والتأخير', 'Absence & lateness')} right={<div className="flex gap-2"><PrintBtn /><ExportBtn name="absence-lateness.csv" rows={[['Employee', 'Department', 'Absent days', 'Late days', 'Late minutes'], ...scope.map((e) => [name(e.id), deptName(e.department_id), attF.filter((a) => a.employee_id === e.id && a.status === 'absent').length, attF.filter((a) => a.employee_id === e.id && ((a.late_minutes || 0) > 0 || a.status === 'late')).length, attF.filter((a) => a.employee_id === e.id).reduce((x, a) => x + (a.late_minutes || 0), 0)])]} /></div>} />
       <div className="grid gap-3 px-4 pb-4 sm:grid-cols-3">
         <Stat label={L('أيام غياب', 'Absent days')} value={absences.length} tone="rose" />
+        <Stat label={L('أيام عطلة رسمية في الفترة', 'Official holidays in range')} value={holidaySet.size} tone="violet" />
         <Stat label={L('مرات تأخير', 'Late days')} value={lates.length} tone="amber" />
         <Stat label={L('دقايق تأخير', 'Late minutes')} value={attF.reduce((x, a) => x + (a.late_minutes || 0), 0)} tone="cyan" />
       </div>
