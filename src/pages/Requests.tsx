@@ -121,11 +121,11 @@ export default function Requests({ onlyLeave = false }: { onlyLeave?: boolean })
     </div>
     <Card className="p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Select value={flt.emp} onChange={(e: any) => setFlt({ ...flt, emp: e.target.value })} className="w-auto" options={[{ value: '', label: lang === 'ar' ? 'كل الموظفين' : 'All employees' }, ...emps.map((e) => ({ value: e.id, label: `${e.first_name} ${e.last_name} · ${e.code}` }))]} />
-        <Select value={flt.dept} onChange={(e: any) => setFlt({ ...flt, dept: e.target.value })} className="w-auto" options={[{ value: '', label: lang === 'ar' ? 'كل الأقسام' : 'All departments' }, ...deptList.map((d) => ({ value: d.id, label: pick(d, 'name', lang) }))]} />
-        <Select value={flt.type} onChange={(e: any) => setFlt({ ...flt, type: e.target.value })} className="w-auto" options={[{ value: '', label: lang === 'ar' ? 'كل الأنواع' : 'All types' }, ...[['leave', t('nav.leave')], ['permission', lang === 'ar' ? 'إذن' : 'Permission'], ['mission', lang === 'ar' ? 'مأمورية' : 'Mission'], ['overtime', lang === 'ar' ? 'إضافي' : 'Overtime'], ['advance', lang === 'ar' ? 'سلفة' : 'Advance']].map(([v, l]) => ({ value: v as string, label: l as string }))]} />
-        <Input type="date" value={flt.from} onChange={(e: any) => setFlt({ ...flt, from: e.target.value })} className="w-auto" />
-        <Input type="date" value={flt.to} onChange={(e: any) => setFlt({ ...flt, to: e.target.value })} className="w-auto" />
+        <Select value={flt.emp} onChange={(e: any) => setFlt({ ...flt, emp: e.target.value })} style={{ width: 'auto', minWidth: 150 }} options={[{ value: '', label: lang === 'ar' ? 'كل الموظفين' : 'All employees' }, ...emps.map((e) => ({ value: e.id, label: `${e.first_name} ${e.last_name} · ${e.code}` }))]} />
+        <Select value={flt.dept} onChange={(e: any) => setFlt({ ...flt, dept: e.target.value })} style={{ width: 'auto', minWidth: 150 }} options={[{ value: '', label: lang === 'ar' ? 'كل الأقسام' : 'All departments' }, ...deptList.map((d) => ({ value: d.id, label: pick(d, 'name', lang) }))]} />
+        <Select value={flt.type} onChange={(e: any) => setFlt({ ...flt, type: e.target.value })} style={{ width: 'auto', minWidth: 150 }} options={[{ value: '', label: lang === 'ar' ? 'كل الأنواع' : 'All types' }, ...[['leave', t('nav.leave')], ['permission', lang === 'ar' ? 'إذن' : 'Permission'], ['mission', lang === 'ar' ? 'مأمورية' : 'Mission'], ['overtime', lang === 'ar' ? 'إضافي' : 'Overtime'], ['advance', lang === 'ar' ? 'سلفة' : 'Advance']].map(([v, l]) => ({ value: v as string, label: l as string }))]} />
+        <Input type="date" value={flt.from} onChange={(e: any) => setFlt({ ...flt, from: e.target.value })} style={{ width: 'auto' }} />
+        <Input type="date" value={flt.to} onChange={(e: any) => setFlt({ ...flt, to: e.target.value })} style={{ width: 'auto' }} />
         {(flt.emp || flt.dept || flt.type || flt.from || flt.to) && <button onClick={() => setFlt({ emp: '', dept: '', type: '', from: '', to: '' })} className="btn-ghost text-xs">{lang === 'ar' ? 'امسح الفلاتر' : 'Clear'}</button>}
         <span className="ms-auto text-[11px] text-slate-400">{list.length} {lang === 'ar' ? 'طلب بعد الفلترة' : 'matching'}</span>
       </div>
