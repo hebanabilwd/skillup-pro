@@ -30,6 +30,12 @@ const badgeTones: any = {
 export function Badge({ tone = 'slate', children }: any) { return <span className={cn('chip', badgeTones[tone])}>{children}</span> }
 export const statusTone = (s: string) => ({ active: 'green', approved: 'green', present: 'green', done: 'green', completed: 'green', hired: 'green', paid: 'green', pending: 'amber', todo: 'slate', draft: 'slate', trial: 'cyan', in_progress: 'blue', review: 'violet', late: 'amber', remote: 'cyan', on_leave: 'violet', probation: 'amber', open: 'green', suspended: 'red', rejected: 'red', absent: 'red', blocked: 'red', expired: 'red', urgent: 'red', high: 'amber', medium: 'blue', low: 'slate' } as any)
 
+export const statusLabel = (s: string, lang: string) => {
+  const ar: any = { open: 'مفتوحة', on_hold: 'معلّقة', closed: 'مغلقة', active: 'نشط', probation: 'تحت التجربة', on_leave: 'في إجازة', suspended: 'موقوف', terminated: 'منتهي الخدمة', archived: 'مؤرشف', completed: 'مكتمل', planned: 'مخطَّط', in_progress: 'قيد التنفيذ', cancelled: 'ملغي', pending: 'قيد الانتظار', approved: 'مقبول', rejected: 'مرفوض', draft: 'مسودة', paid: 'مدفوع', hired: 'تم التعيين' }
+  const en: any = { open: 'Open', on_hold: 'On hold', closed: 'Closed', active: 'Active', probation: 'Probation', on_leave: 'On leave', suspended: 'Suspended', terminated: 'Terminated', archived: 'Archived', completed: 'Completed', planned: 'Planned', in_progress: 'In progress', cancelled: 'Cancelled', pending: 'Pending', approved: 'Approved', rejected: 'Rejected', draft: 'Draft', paid: 'Paid', hired: 'Hired' }
+  return (lang === 'ar' ? ar[s] : en[s]) || s
+}
+
 export function Modal({ open, onClose, title, children, wide }: any) {
   if (!open) return null
   return <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-navy-900/50 p-3 backdrop-blur-sm sm:p-4" onClick={onClose}>

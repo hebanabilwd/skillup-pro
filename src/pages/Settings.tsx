@@ -36,9 +36,9 @@ export default function Settings() {
     {tab === 'branding' && <div className="grid gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-2"><CardHead title={t('set.branding')} sub={lang === 'ar' ? 'تظهر الهوية داخل مساحة الشركة فقط' : 'Applies only inside this company workspace'} />
         <div className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
-          <Field label="Company name (EN)"><Input value={f.name} onChange={(e: any) => setF({ ...f, name: e.target.value })} /></Field>
+          <Field label={lang === 'ar' ? 'اسم الشركة (إنجليزي)' : 'Company name (EN)'}><Input value={f.name} onChange={(e: any) => setF({ ...f, name: e.target.value })} /></Field>
           <Field label="اسم الشركة (AR)"><Input dir="rtl" value={f.name_ar} onChange={(e: any) => setF({ ...f, name_ar: e.target.value })} /></Field>
-          {[['primary_color', t('set.primary')], ['secondary_color', t('set.secondary')], ['accent_color', 'Accent']].map(([k, label]) => <Field key={k} label={label}>
+          {[['primary_color', t('set.primary')], ['secondary_color', t('set.secondary')], ['accent_color', lang === 'ar' ? 'اللون المميز' : 'Accent']].map(([k, label]) => <Field key={k} label={label}>
             <div className="flex gap-2"><input type="color" className="h-9 w-12 rounded-lg border border-slate-300" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /><Input value={f[k]} onChange={(e: any) => setF({ ...f, [k]: e.target.value })} /></div></Field>)}
           <Field label={t('set.language')}><Select value={f.default_lang} onChange={(e: any) => setF({ ...f, default_lang: e.target.value })} options={[{ value: 'en', label: 'English' }, { value: 'ar', label: 'العربية' }]} /></Field>
           <Field label={t('set.logo')}><input type="file" accept="image/png,image/jpeg,image/svg+xml" className="input py-1.5 text-xs" onChange={(e: any) => e.target.files?.[0] && upload(e.target.files[0])} /></Field>

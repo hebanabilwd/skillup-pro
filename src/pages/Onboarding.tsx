@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
-import { Card, CardHead, Badge, Spinner, Progress, Tabs, useToast, Modal, Field, Input, Select, Avatar, fmtDate, statusTone } from '../components/ui'
+import { statusLabel, Card, CardHead, Badge, Spinner, Progress, Tabs, useToast, Modal, Field, Input, Select, Avatar, fmtDate, statusTone } from '../components/ui'
 import { CheckCircle2, Circle, Plus, ClipboardList, LogOut, UserPlus } from 'lucide-react'
 
 const templates: Record<string, string[]> = {
@@ -88,7 +88,7 @@ export default function Onboarding() {
         <div className="space-y-2 px-4 pb-4">
           {emps.filter((e) => forEmp(e.id, tab).length === 0).slice(0, 8).map((e) => <div key={e.id} className="flex items-center gap-2">
             <Avatar name={`${e.first_name} ${e.last_name}`} url={e.photo_url} size={26} />
-            <div className="min-w-0 flex-1"><p className="truncate text-[11px] font-semibold">{e.first_name} {e.last_name}</p><p className="text-[10px] text-slate-400">{e.status} · {fmtDate(e.join_date, lang)}</p></div>
+            <div className="min-w-0 flex-1"><p className="truncate text-[11px] font-semibold">{e.first_name} {e.last_name}</p><p className="text-[10px] text-slate-400">{statusLabel(e.status, lang)} · {fmtDate(e.join_date, lang)}</p></div>
             {can('employees.manage') && <button onClick={() => start(e, tab)} className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-brand-50 hover:text-brand-700 dark:bg-white/10">
               {tab === 'onboarding' ? <UserPlus size={11} className="inline" /> : <LogOut size={11} className="inline" />} {lang === 'ar' ? 'ابدأ' : 'Start'}</button>}
           </div>)}

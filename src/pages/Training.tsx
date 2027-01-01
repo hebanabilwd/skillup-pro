@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useI18n, pick } from '../lib/i18n'
-import { Card, CardHead, Badge, statusTone, Spinner, fmtDate, useToast, Modal, Field, Input } from '../components/ui'
+import { statusLabel, Card, CardHead, Badge, statusTone, Spinner, fmtDate, useToast, Modal, Field, Input } from '../components/ui'
 import { GraduationCap, Plus, Users } from 'lucide-react'
 export default function Training() {
   const { tenant, lang, can, profile } = useAuth(); const { t } = useI18n(); const toast = useToast()
@@ -26,7 +26,7 @@ export default function Training() {
       {rows.map((tr) => { const list = parts.filter((p) => p.training_id === tr.id); return <Card key={tr.id} className="p-4">
         <div className="flex items-start justify-between gap-2"><div className="flex items-center gap-2"><div className="grid h-9 w-9 place-items-center rounded-xl bg-violet-50 text-violet-600"><GraduationCap size={16} /></div>
           <div><p className="text-sm font-bold leading-tight">{pick(tr, 'title', lang)}</p><p className="text-[11px] text-slate-400">{tr.provider}</p></div></div>
-          <Badge tone={statusTone(tr.status)}>{tr.status}</Badge></div>
+          <Badge tone={statusTone(tr.status)}>{statusLabel(tr.status, lang)}</Badge></div>
         <p className="mt-2 text-[11px] text-slate-500">{fmtDate(tr.start_date, lang)} → {fmtDate(tr.end_date, lang)}</p>
         <p className="mt-1 line-clamp-2 text-[11px] text-slate-500">{tr.description}</p>
         <div className="mt-3 space-y-1">{list.map((p) => { const e = emps.find((x) => x.id === p.employee_id); return <div key={p.id} className="flex items-center justify-between text-[11px]">

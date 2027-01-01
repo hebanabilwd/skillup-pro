@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useI18n, pick } from '../lib/i18n'
-import { Card, CardHead, Badge, statusTone, Spinner, useToast, Modal, Field, Input, fmtDate, Tabs, Progress } from '../components/ui'
+import { statusLabel, Card, CardHead, Badge, statusTone, Spinner, useToast, Modal, Field, Input, fmtDate, Tabs, Progress } from '../components/ui'
 import { Plus, Users, ArrowRight, Briefcase } from 'lucide-react'
 
 const stages = ['applied', 'screening', 'interview', 'evaluation', 'offer', 'hired']
@@ -53,7 +53,7 @@ export default function Recruitment() {
     <div className="grid gap-4 lg:grid-cols-4">
       <Card className="lg:col-span-1"><CardHead title={t('rec.vacancies')} />
         <div className="space-y-2 px-3 pb-3">{vacs.map((v) => <div key={v.id} className="rounded-xl border border-slate-100 p-3 dark:border-white/10">
-          <div className="flex items-start justify-between gap-2"><p className="text-xs font-bold">{pick(v, 'title', lang)}</p><Badge tone={statusTone(v.status)}>{v.status}</Badge></div>
+          <div className="flex items-start justify-between gap-2"><p className="text-xs font-bold">{pick(v, 'title', lang)}</p><Badge tone={statusTone(v.status)}>{statusLabel(v.status, lang)}</Badge></div>
           <p className="mt-1 text-[11px] text-slate-400">{v.location} · {v.openings} {lang === 'ar' ? 'شاغر' : 'openings'}</p>
           <p className="mt-1 text-[11px] text-slate-500 line-clamp-2">{v.description}</p>
           {can('recruitment.manage') && <button onClick={() => setOpenC(v.id)} className="mt-2 text-[11px] font-semibold text-brand-600">+ {t('rec.addCandidate')}</button>}

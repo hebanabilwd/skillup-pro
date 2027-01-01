@@ -72,6 +72,7 @@ export default function Missions() {
   const toast = useToast()
   const L10 = (ar: string, en: string) => (lang === 'ar' ? ar : en)
   const [rows, setRows] = useState<any[] | null>(null)
+  const [empQ, setEmpQ] = useState('')
   const [emps, setEmps] = useState<any[]>([])
   const [myEmp, setMyEmp] = useState<string>('')
   const [f, setF] = useState<any>({ client_name: '', place_address: '', starts_planned: '', transport: 'self', driver_name: '', purpose: '', employee_id: '' })
@@ -298,7 +299,13 @@ export default function Missions() {
 
     {canManage && <Card><CardHead title={L10('مأمورية جديدة لموظف', 'New mission for an employee')} right={<button onClick={() => createMission(true)} className="btn-primary text-xs"><MapPin size={14} />{L10('ابدأ مأمورية', 'Start mission')}</button>} />
       <div className="grid gap-3 px-4 pb-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label={L10('الموظف', 'Employee')}><select className="input" value={f.employee_id} onChange={(e: any) => setF({ ...f, employee_id: e.target.value })}><option value="">{L10('أنا', 'Me')}</option>{emps.map((e) => <option key={e.id} value={e.id}>{e.first_name} {e.last_name}</option>)}</select></Field>
+        <Field label={L10('الموظف', 'Employee')}>
+          <input className="input mb-2" placeholder={L10('دوّر بالاسم أو الكود…', 'Search by name or code…')} value={empQ} onChange={(e: any) => setEmpQ(e.target.value)} />
+          <select className="input" value={f.employee_id} onChange={(e: any) => setF({ ...f, employee_id: e.target.value })}>
+            <option value="">{L10('أنا', 'Me')}</option>
+            {emps.filter((e) => { const q = empQ.trim().toLowerCase(); if (!q) return true; return `${e.first_name} ${e.last_name} ${e.first_name_ar || ''} ${e.last_name_ar || ''} ${e.code || ''}`.toLowerCase().includes(q) }).map((e) => <option key={e.id} value={e.id}>{e.first_name} {e.last_name}{e.code ? ` · ${e.code}` : ''}</option>)}
+          </select>
+        </Field>
         <Field label={L10('اسم الجهة / العميل', 'Client / site')}><Input value={f.client_name} onChange={(e: any) => setF({ ...f, client_name: e.target.value })} /></Field>
         <Field label={L10('المكان (العنوان)', 'Place (address)')}><Input value={f.place_address} onChange={(e: any) => setF({ ...f, place_address: e.target.value })} /></Field>
         <Field label={L10('سبب المأمورية', 'Purpose')}><Input value={f.purpose} onChange={(e: any) => setF({ ...f, purpose: e.target.value })} /></Field>
