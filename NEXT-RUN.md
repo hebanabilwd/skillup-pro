@@ -1,33 +1,29 @@
-# State for the next run (1 Jan 2027, 09:46)
+# State — 1 Jan 2027, 17:35
 
-## Live now
-- Deployed bundle: index-3tUFEl2Z.js (the last one verified working). gh-pages = this build.
-- DB (Supabase project iwxtafkfgligjzrsxqjs): table `public.holidays` created with 14 Egypt-2027 rows
-  (1 Jan 2027 marked holiday, Islamic days flagged estimated), column `is_workday` included,
-  RLS policies holidays_read/write/update/delete using public.same_tenant(tenant_id). Verified Success.
-- public/sw.js in gh-pages has push + notificationclick handlers (harmless, unused until a sender exists).
+Live: https://hebanabilwd.github.io/skillup-pro/ (gh-pages), repo hebanabilwd/skillup-pro.
+Deploy with `bash deploy.sh` (build 5-40s, Pages CDN keeps old index.html ~10 min: verify with ?v=rand).
+Supabase project iwxtafkfgligjzrsxqjs. Build the APK with `bash android/build-apk.sh` (needs KS_PASS_FILE).
 
-## Broken and reverted (do not ship as-is)
-Commit f32ae6d ("deploy 09:40") contains the holidays feature that blanked the app:
-  git checkout f32ae6d -- src/ && rm -f src/pages/Holidays.tsx   # brings it back for debugging
-Files: src/pages/Holidays.tsx (new), route in App.tsx (/app/holidays), nav item in Layout.tsx
-(nav.holidays key in i18n.tsx), icons.ts +CalendarOff +Info, Attendance.tsx isOff/holidayMap,
-notify.ts native bridge call.
-Symptom: #root empty on every route with that bundle, no visible error.
-Likely suspects, in order: (1) the icon export/alias for CalendarOff in Layout (undefined component
-throws "Element type is invalid" and kills the whole tree), (2) something in Holidays.tsx module init.
+## Done and verified live today
+- Exports: branded Excel/CSV + PDF on requests/leave, missions, attendance (daily + monthly), leave balances;
+  request filters (employee/department/type/date) and the export follows the filtered rows.
+- Holidays: `public.holidays` (tenant, day, name_ar, name_en, estimated, is_workday) + grants + RLS via
+  same_tenant(); 14 Egypt-2027 rows, 1 Jan = holiday; HR screen /app/holidays (add/edit/delete);
+  attendance + reports treat holidays and Fri/Sat as days off, never absence.
+- Dashboard banner when payroll has no run / zero net.
+- Heba's profile linked to employee 900 (HR dept), leave balances for 2027 created (38 days total).
+  profiles_guard trigger must be disabled around a profiles.employee_id change.
+- Arabic labels: statuses (statusLabel), permissions (permLabel), audit actions (actionLabel),
+  audit entities (entityLabel), audit detail strings at render time (detailLabel), job titles (job_title_ar),
+  employment type + national id on MySpace; department name_ar filled for IT / Marketing / Marketing Manager / HR.
+- Missions: employee search box. Documents: Arabic categories, category chips, upload verified end to end.
+- Org: manager badge "مدير الإدارة" + "مدير + N موظف" (only shows for departments with manager_id set).
+- Fixed: white screen caused by CalendarOff used in Layout without import; added dist/404.html.
 
-## Fastest way to diagnose
-Add to index.html a tiny inline script: window.addEventListener('error', e => { document.title = 'ERR: ' + e.message })
-and read document.title with cloud_browser execute-js after load. Removes the guesswork.
-
-## Still owed (parent's list)
-1. Holidays screen for HR + attendance/report rule (weekend Fri/Sat + holidays are not absence),
-   1 Jan must show as a holiday for employee and manager too.
-2. Payroll-zero banner for HR on the dashboard.
-3. Full self-review of every screen (employee/manager/HR/owner) -> a written list of gaps and
-   English strings leaking into the Arabic UI. Do not fix, just list.
-4. Notifications: Web Push sender (VAPID keys generated in .vapid.json - public key
-   BDs4G4OyyMmMSFDL7li8PUMZOBkJ4-RHKUxnMGjYqYs7JGBga8q0rKpGuCva9_NpDkFohDFNLZ4yfPmH2PuwdZU),
-   FCM for Android, and the ????? notification bug (native bridge + channel skillup_app_v2 already
-   written in MainActivity.java; APK not rebuilt).
+## Open
+- APK v1.2 (versionCode 2) is BUILT at android/build/aligned.apk, UNSIGNED. Signing needs the keystore
+  password via `tools vault write-file --name "SkillUp Pro APK signing keystore"` (user approval pending).
+  Try once per run; do not report each refusal.
+- employees.manager_id is empty for all 53 employees: no reporting lines. HR must set department managers
+  from "تعيين مدير للقسم" in the requests page.
+- Job descriptions and the company tagline stay English until HR writes them.
