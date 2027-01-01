@@ -93,7 +93,7 @@ export default function Employees() {
           <td className="td font-mono text-xs text-slate-500">{r.code}</td>
           <td className="td"><div className="flex items-center gap-2.5"><Avatar name={`${r.first_name} ${r.last_name}`} url={r.photo_url} size={30} />
             <div><p className="font-semibold text-slate-800 dark:text-white">{lang === 'ar' ? `${r.first_name_ar || r.first_name} ${r.last_name_ar || r.last_name}` : `${r.first_name} ${r.last_name}`}</p><p className="text-[11px] text-slate-400">{r.email}</p></div></div></td>
-          <td className="td">{r.job_title}</td>
+          <td className="td">{lang === 'ar' ? (r.job_title_ar || r.job_title) : r.job_title}</td>
           <td className="td">{pick(deps.find((d) => d.id === r.department_id) || {}, 'name', lang) || '—'}</td>
           <td className="td"><Badge tone={liveTone[liveOf(r.id)]}>{lang === 'ar' ? liveLabel[liveOf(r.id)][0] : liveLabel[liveOf(r.id)][1]}</Badge></td>
           <td className="td"><Badge tone={statusTone(r.status)}>{t('common.' + r.status) || r.status}</Badge></td>

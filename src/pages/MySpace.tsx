@@ -39,7 +39,7 @@ export default function MySpace({ tab }: { tab: string }) {
   return <div className="space-y-4">
     <Card className="p-5"><div className="flex items-center gap-4"><Avatar name={`${e.first_name} ${e.last_name}`} url={e.photo_url} size={56} />
       <div><h1 className="text-lg font-extrabold">{lang === 'ar' ? `${e.first_name_ar || e.first_name} ${e.last_name_ar || e.last_name}` : `${e.first_name} ${e.last_name}`}</h1>
-        <p className="text-xs text-slate-500">{e.job_title} · {e.code}</p></div>
+        <p className="text-xs text-slate-500">{(lang === 'ar' ? (e.job_title_ar || e.job_title) : e.job_title)} · {e.code}</p></div>
       <div className="ms-auto flex gap-2"><Badge tone={statusTone(e.status)}>{t('common.' + e.status) || e.status}</Badge></div></div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label={t('emp.salary')} value={fmtMoney(e.basic_salary, cur, lang)} icon={<Wallet size={16} />} />

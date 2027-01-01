@@ -64,6 +64,23 @@ const ENTITIES: Record<string, [string, string]> = {
   leave_balances: ['أرصدة الإجازات', 'Leave balances'],
 }
 
+const DETAILS: [RegExp, string][] = [
+  [/^password changed by the user$/i, 'تم تغيير الباسورد بواسطة المستخدم'],
+  [/^leave request$/i, 'طلب إجازة'],
+  [/^permission request$/i, 'طلب إذن'],
+  [/^mission request$/i, 'طلب مأمورية'],
+  [/^advance request$/i, 'طلب سلفة'],
+  [/^correction (.+)$/i, 'تصحيح حضور $1'],
+  [/^(\d+) (?:rows?|employees?) imported$/i, 'استيراد $1 موظف'],
+]
+
+// Only the display changes: the row in the database keeps exactly what was written.
+export const detailLabel = (d: string, lang: string) => {
+  if (lang !== 'ar' || !d) return d || ''
+  for (const [re, ar] of DETAILS) { const m = d.match(re); if (m) return ar.replace('$1', m[1] || '') }
+  return d
+}
+
 export const entityLabel = (k: string, lang: string) => { const m = ENTITIES[k]; return m ? (lang === 'ar' ? m[0] : m[1]) : k }
 export const permLabel = (k: string, lang: string) => { const m = PERMS[k]; return m ? (lang === 'ar' ? m[0] : m[1]) : k }
 export const actionLabel = (k: string, lang: string) => { const m = ACTIONS[k]; return m ? (lang === 'ar' ? m[0] : m[1]) : k }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { actionLabel, entityLabel } from '../lib/labels'
+import { actionLabel, entityLabel, detailLabel } from '../lib/labels'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
@@ -19,7 +19,7 @@ export default function Audit() {
         <td className="td font-semibold">{r.actor_name}</td>
         <td className="td"><Badge tone="blue"><span title={r.action}>{actionLabel(r.action, lang)}</span></Badge></td>
         <td className="td text-slate-500"><span title={r.entity}>{entityLabel(r.entity, lang)}</span></td>
-        <td className="td text-slate-500">{r.detail}</td>
+        <td className="td text-slate-500">{detailLabel(r.detail, lang)}</td>
       </tr>)}
     </Table></Card>
   </div>
