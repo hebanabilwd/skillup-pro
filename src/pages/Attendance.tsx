@@ -10,29 +10,34 @@ import { Clock, UserCheck, UserX, Timer, Download, Plus, CalendarClock, Check, X
 export default function Attendance() {
   const { tenant, lang, can, profile } = useAuth(); const { t } = useI18n(); const toast = useToast()
   const [date, setDate] = useState(today()); const [allEmps, setAllEmps] = useState<any[]>([]); const [recs, setRecs] = useState<any[]>([]); const [month, setMonth] = useState<any[]>([]); const [tab, setTab] = useState('daily'); const [loading, setLoading] = useState(true)
+  const [hols, setHols] = useState<any[]>([])
   const [shifts, setShifts] = useState<any[]>([]); const [corr, setCorr] = useState<any[]>([]); const [openShift, setOpenShift] = useState(false)
   const [sf, setSf] = useState<any>({ name: '', start_time: '09:00', end_time: '17:00', grace_minutes: 15 })
   const [openCorr, setOpenCorr] = useState(false); const [cf, setCf] = useState<any>({ date: today(), check_in: '09:00', check_out: '17:00', reason: '' })
 
   const load = async () => {
     const from = new Date(); from.setDate(from.getDate() - 30)
-    const [e, r, m, sh, co] = await Promise.all([
+    const [e, r, m, sh, co, ho] = await Promise.all([
       supabase.from('employees').select('id,code,first_name,last_name,first_name_ar,last_name_ar,status,department_id,shift_id,departments(name_en,name_ar)').neq('status', 'archived'),
       supabase.from('attendance').select('*').eq('date', date),
       supabase.from('attendance').select('employee_id,status,worked_minutes,late_minutes,overtime_minutes').gte('date', from.toISOString().slice(0, 10)),
       supabase.from('shifts').select('*').order('start_time'),
       supabase.from('attendance_corrections').select('*, employees(first_name,last_name,code)').order('created_at', { ascending: false }),
+      supabase.from('holidays').select('day,name_ar,name_en,estimated').gte('day', `${date.slice(0, 4)}-01-01`).lte('day', `${date.slice(0, 4)}-12-31`),
     ])
-    setAllEmps(e.data || []); setRecs(r.data || []); setMonth(m.data || []); setShifts(sh.data || []); setCorr(co.data || []); setLoading(false)
+    setAllEmps(e.data || []); setRecs(r.data || []); setMonth(m.data || []); setShifts(sh.data || []); setCorr(co.data || []); setHols(ho.data || []); setLoading(false)
   }
   useEffect(() => { load() }, [date])
   useRealtime(['attendance'], load)
 
+  const holidayMap = useMemo(() => { const m: Record<string, any> = {}; hols.forEach((h) => { m[h.day] = h }); return m }, [hols])
+  // A day nobody is expected to work: Friday/Saturday, or an official holiday. Never count it as absence.
+  const isOff = (d: string) => { const wd = new Date(d + 'T00:00:00').getDay(); return wd === 5 || wd === 6 || !!holidayMap[d] }
   const visibleEmps = can('employees.view') ? allEmps : allEmps.filter((e) => e.id === profile.employee_id)
   const summary = useMemo(() => {
     const present = recs.filter((r) => ['present', 'late', 'remote'].includes(r.status)).length
     const late = recs.filter((r) => r.status === 'late').length
-    const absent = visibleEmps.length - recs.length + recs.filter((r) => r.status === 'absent').length
+    const absent = isOff(date) ? 0 : visibleEmps.length - recs.length + recs.filter((r) => r.status === 'absent').length
     const ot = Math.round(recs.reduce((a, r) => a + (r.overtime_minutes || 0), 0) / 60)
     return { present, late, absent: Math.max(0, absent), ot }
   }, [recs, visibleEmps])
@@ -104,7 +109,7 @@ export default function Attendance() {
   }
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-xl font-extrabold tracking-tight">{t('nav.attendance')}</h1><p className="text-xs text-slate-500">{fmtDate(date, lang)}</p></div>
+      <div><h1 className="text-xl font-extrabold tracking-tight">{t('nav.attendance')}</h1><p className="text-xs text-slate-500">{fmtDate(date, lang)}{isOff(date) ? ` · ${holidayMap[date] ? (lang === 'ar' ? holidayMap[date].name_ar : holidayMap[date].name_en || holidayMap[date].name_ar) : (lang === 'ar' ? 'راحة أسبوعية' : 'Weekend')}` : ''}</p></div>
       <div className="flex flex-wrap items-center gap-2">
         <Input type="date" value={date} onChange={(e: any) => setDate(e.target.value)} className="w-auto" />
         <button onClick={() => setOpenCorr(true)} className="btn-outline text-xs"><CalendarClock size={14} />{t('att.requestCorrection')}</button>
@@ -124,7 +129,9 @@ export default function Attendance() {
         <td className="td"><p className="font-semibold">{lang === 'ar' ? `${e.first_name_ar || e.first_name} ${e.last_name_ar || e.last_name}` : `${e.first_name} ${e.last_name}`}</p><p className="text-[11px] text-slate-400">{e.code} · {e.departments?.name_en}</p></td>
         <td className="td text-slate-500">{sh ? `${sh.name} ${String(sh.start_time).slice(0, 5)}` : '—'}</td>
         <td className="td">{fmtTime(r?.check_in)}</td><td className="td">{fmtTime(r?.check_out)}</td><td className="td">{Math.round((r?.worked_minutes || 0) / 60)}h</td>
-        <td className="td"><Badge tone={statusTone(r?.status || 'absent')}>{r ? (t('att.' + r.status) || r.status) : t('att.absent')}</Badge></td>
+        <td className="td">{r ? <Badge tone={statusTone(r.status)}>{t('att.' + r.status) || r.status}</Badge>
+          : isOff(date) ? <div className="flex flex-col gap-0.5"><Badge tone="slate">{lang === 'ar' ? 'عطلة' : 'Day off'}</Badge><span className="text-[10px] text-slate-400">{holidayMap[date] ? (lang === 'ar' ? holidayMap[date].name_ar : holidayMap[date].name_en || holidayMap[date].name_ar) : (lang === 'ar' ? 'راحة أسبوعية' : 'Weekend')}{holidayMap[date]?.estimated ? (lang === 'ar' ? ' · تقديري' : ' · est.') : ''}</span></div>
+          : <Badge tone={statusTone('absent')}>{t('att.absent')}</Badge>}</td>
         <td className="td text-end">{can('attendance.manage') && <div className="flex justify-end gap-1">
           <button onClick={() => mark(e.id, 'in')} className="btn-ghost px-2 py-1 text-[11px]">{t('att.checkIn')}</button>
           <button onClick={() => mark(e.id, 'out')} className="btn-ghost px-2 py-1 text-[11px]">{t('att.checkOut')}</button>
