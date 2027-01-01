@@ -13,6 +13,9 @@ export default function Requests({ onlyLeave = false }: { onlyLeave?: boolean })
   const [trail, setTrail] = useState<any>(null); const [detail, setDetail] = useState<any>(null)
   const [assignOpen, setAssignOpen] = useState(false); const [depts, setDepts] = useState<any[]>([]); const [emps, setEmps] = useState<any[]>([])
   const [pickedDept, setPickedDept] = useState(''); const [pickedMgr, setPickedMgr] = useState('')
+  const [deptList, setDeptList] = useState<any[]>([])
+  const [flt, setFlt] = useState({ emp: '', dept: '', type: '', from: '', to: '' })
+  useEffect(() => { supabase.from('departments').select('id,name_en,name_ar').order('name_en').then(({ data }) => setDeptList(data || [])) }, [])
 
   const loadOrg = async () => {
     const [d, e] = await Promise.all([
@@ -65,7 +68,12 @@ export default function Requests({ onlyLeave = false }: { onlyLeave?: boolean })
     return isOwnerRole && requesterIsManager(r)
   }
   const hasApprover = (r: any) => !!(r.employees?.manager_id || (r.employees?.department_id && deptManagers[r.employees.department_id]))
-  const list = useMemo(() => rows.filter((r) => tab === 'all' || r.status === tab), [rows, tab])
+  const list = useMemo(() => rows.filter((r) => tab === 'all' || r.status === tab)
+    .filter((r) => !flt.emp || r.employee_id === flt.emp)
+    .filter((r) => !flt.dept || r.employees?.department_id === flt.dept)
+    .filter((r) => !flt.type || r.type === flt.type)
+    .filter((r) => !flt.from || (r.from_date || r.created_at || '').slice(0, 10) >= flt.from)
+    .filter((r) => !flt.to || (r.from_date || r.created_at || '').slice(0, 10) <= flt.to), [rows, tab, flt])
 
   const decide = async (r: any, decision: 'approved' | 'rejected', comment = '') => {
     const total = r.total_steps || 1
@@ -111,6 +119,17 @@ export default function Requests({ onlyLeave = false }: { onlyLeave?: boolean })
       </div>
       <Tabs value={tab} onChange={setTab} tabs={[{ key: 'pending', label: t('common.pending') }, { key: 'approved', label: t('common.approved') }, { key: 'rejected', label: t('common.rejected') }, { key: 'all', label: t('common.all') }]} />
     </div>
+    <Card className="p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Select value={flt.emp} onChange={(e: any) => setFlt({ ...flt, emp: e.target.value })} className="w-auto" options={[{ value: '', label: lang === 'ar' ? 'كل الموظفين' : 'All employees' }, ...emps.map((e) => ({ value: e.id, label: `${e.first_name} ${e.last_name} · ${e.code}` }))]} />
+        <Select value={flt.dept} onChange={(e: any) => setFlt({ ...flt, dept: e.target.value })} className="w-auto" options={[{ value: '', label: lang === 'ar' ? 'كل الأقسام' : 'All departments' }, ...deptList.map((d) => ({ value: d.id, label: pick(d, 'name', lang) }))]} />
+        <Select value={flt.type} onChange={(e: any) => setFlt({ ...flt, type: e.target.value })} className="w-auto" options={[{ value: '', label: lang === 'ar' ? 'كل الأنواع' : 'All types' }, ...[['leave', t('nav.leave')], ['permission', lang === 'ar' ? 'إذن' : 'Permission'], ['mission', lang === 'ar' ? 'مأمورية' : 'Mission'], ['overtime', lang === 'ar' ? 'إضافي' : 'Overtime'], ['advance', lang === 'ar' ? 'سلفة' : 'Advance']].map(([v, l]) => ({ value: v as string, label: l as string }))]} />
+        <Input type="date" value={flt.from} onChange={(e: any) => setFlt({ ...flt, from: e.target.value })} className="w-auto" />
+        <Input type="date" value={flt.to} onChange={(e: any) => setFlt({ ...flt, to: e.target.value })} className="w-auto" />
+        {(flt.emp || flt.dept || flt.type || flt.from || flt.to) && <button onClick={() => setFlt({ emp: '', dept: '', type: '', from: '', to: '' })} className="btn-ghost text-xs">{lang === 'ar' ? 'امسح الفلاتر' : 'Clear'}</button>}
+        <span className="ms-auto text-[11px] text-slate-400">{list.length} {lang === 'ar' ? 'طلب بعد الفلترة' : 'matching'}</span>
+      </div>
+    </Card>
     <Card><Table head={[t('common.type'), t('common.name'), t('common.reason'), t('common.date'), t('common.status'), '']} empty={list.length === 0 ? t('common.empty') : null}>
       {list.map((r) => <tr key={r.id} className="row-hover">
         <td className="td"><Badge tone={r.type === 'leave' ? 'violet' : r.type === 'advance' ? 'amber' : 'blue'}>{t('common.' + r.type) || r.type}</Badge></td>

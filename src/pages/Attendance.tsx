@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useRealtime } from '../lib/realtime'
 import { useI18n } from '../lib/i18n'
+import ExportButtons from '../components/ExportButtons'
 import { Card, CardHead, Badge, statusTone, Spinner, Table, fmtDate, fmtTime, today, Tabs, useToast, Stat, downloadCSV, Input, Modal, Field, Select } from '../components/ui'
 import { Clock, UserCheck, UserX, Timer, Download, Plus, CalendarClock, Check, X } from 'lucide-react'
 
@@ -85,13 +86,29 @@ export default function Attendance() {
   if (loading) return <Spinner />
   const emps = visibleEmps
   const pendingCorr = corr.filter((c) => c.status === 'pending')
+  const empName = (e: any) => (lang === 'ar' ? `${e.first_name_ar || e.first_name} ${e.last_name_ar || e.last_name}` : `${e.first_name} ${e.last_name}`).trim()
+  const deptOf = (e: any) => (lang === 'ar' ? e.departments?.name_ar || e.departments?.name_en || '' : e.departments?.name_en || '')
+  // the file carries exactly the rows this screen is showing, in the same order
+  const exportArgs = () => {
+    const ar = lang === 'ar'
+    if (tab === 'monthly') return {
+      filename: `attendance-summary-${date.slice(0, 7)}`, title: ar ? 'ملخص الحضور الشهري' : 'Monthly attendance summary', subtitle: fmtDate(date, lang), tenant, lang,
+      head: [ar ? 'الموظف' : 'Employee', ar ? 'الكود' : 'Code', ar ? 'أيام حضور' : 'Present', ar ? 'تأخير' : 'Late', ar ? 'غياب' : 'Absent', ar ? 'ساعات العمل' : 'Hours', ar ? 'ساعات إضافي' : 'Overtime'],
+      rows: emps.map((e) => { const s = monthly[e.id] || { present: 0, late: 0, absent: 0, hours: 0, ot: 0 }; return [empName(e), e.code, s.present, s.late, s.absent, Math.round(s.hours), Math.round(s.ot)] }),
+    }
+    return {
+      filename: `attendance-${date}`, title: ar ? 'حضور اليوم' : 'Daily attendance', subtitle: fmtDate(date, lang), tenant, lang,
+      head: [ar ? 'الموظف' : 'Employee', ar ? 'الكود' : 'Code', ar ? 'القسم' : 'Department', ar ? 'التاريخ' : 'Date', ar ? 'الحضور' : 'Check in', ar ? 'الانصراف' : 'Check out', ar ? 'ساعات العمل' : 'Worked (h)', ar ? 'تأخير (دقيقة)' : 'Late (min)', ar ? 'الحالة' : 'Status'],
+      rows: emps.map((e) => { const r = recs.find((x) => x.employee_id === e.id); return [empName(e), e.code, deptOf(e), date, r?.check_in ? fmtTime(r.check_in) : '', r?.check_out ? fmtTime(r.check_out) : '', Math.round((r?.worked_minutes || 0) / 60), r?.late_minutes || 0, r?.status ? t('att.' + r.status) : t('att.absent')] }),
+    }
+  }
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="text-xl font-extrabold tracking-tight">{t('nav.attendance')}</h1><p className="text-xs text-slate-500">{fmtDate(date, lang)}</p></div>
       <div className="flex flex-wrap items-center gap-2">
         <Input type="date" value={date} onChange={(e: any) => setDate(e.target.value)} className="w-auto" />
         <button onClick={() => setOpenCorr(true)} className="btn-outline text-xs"><CalendarClock size={14} />{t('att.requestCorrection')}</button>
-        <button onClick={() => downloadCSV('attendance.csv', [['Employee', 'Date', 'Check in', 'Check out', 'Status', 'Worked (min)', 'Late (min)'], ...recs.map((r) => { const e = emps.find((x) => x.id === r.employee_id); return [`${e?.first_name} ${e?.last_name}`, r.date, r.check_in || '', r.check_out || '', r.status, r.worked_minutes, r.late_minutes] })])} className="btn-outline text-xs"><Download size={14} />{t('common.export')}</button>
+        <ExportButtons lang={lang} args={exportArgs} />
       </div>
     </div>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

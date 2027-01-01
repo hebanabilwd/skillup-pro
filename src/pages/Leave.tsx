@@ -6,6 +6,7 @@ import { useRealtime } from '../lib/realtime'
 import { useI18n, pick } from '../lib/i18n'
 import { Card, CardHead, Badge, Spinner, Table, Progress, Modal, Field, Input, Select, useToast, fmtDate, Tabs } from '../components/ui'
 import Requests from './Requests'
+import ExportButtons from '../components/ExportButtons'
 import { Plus, CalendarDays } from 'lucide-react'
 
 export default function Leave() {
@@ -55,6 +56,15 @@ export default function Leave() {
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="text-xl font-extrabold tracking-tight">{t('nav.leave')}</h1><p className="text-xs text-slate-500">{bal.length} {lang === 'ar' ? 'رصيد إجازات' : 'leave balances'}</p></div>
       <div className="flex gap-2">
+        {tab === 'balances' && <ExportButtons lang={lang} args={() => {
+          const ar = lang === 'ar'
+          const nameOf = (e: any) => (ar ? `${e.first_name_ar || e.first_name} ${e.last_name_ar || e.last_name}` : `${e.first_name} ${e.last_name}`).trim()
+          return {
+            filename: `leave-balances-${new Date().toISOString().slice(0, 10)}`, title: ar ? 'أرصدة الإجازات' : 'Leave balances', tenant, lang,
+            head: [ar ? 'الموظف' : 'Employee', ar ? 'الكود' : 'Code', ...types.flatMap((ty) => [`${pick(ty, 'name', lang)} (${ar ? 'متبقي' : 'left'})`, `${pick(ty, 'name', lang)} (${ar ? 'مستخدم' : 'used'})`])],
+            rows: emps.map((e) => [nameOf(e), e.code, ...types.flatMap((ty) => { const b = (byEmp[e.id] || []).find((x) => x.leave_type_id === ty.id); const left = b ? Number(b.entitled) - Number(b.used) : 0; return [left, b ? Number(b.used) : 0] })]),
+          }
+        }} />}
         <Tabs value={tab} onChange={setTab} tabs={[{ key: 'requests', label: t('nav.requests') }, { key: 'balances', label: t('leave.balance') }]} />
         <button onClick={() => setOpen(true)} className="btn-primary text-xs"><Plus size={14} />{t('leave.request')}</button>
       </div>
