@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { statusLabel } from '../components/ui'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -40,7 +41,7 @@ export default function MySpace({ tab }: { tab: string }) {
     <Card className="p-5"><div className="flex items-center gap-4"><Avatar name={`${e.first_name} ${e.last_name}`} url={e.photo_url} size={56} />
       <div><h1 className="text-lg font-extrabold">{lang === 'ar' ? `${e.first_name_ar || e.first_name} ${e.last_name_ar || e.last_name}` : `${e.first_name} ${e.last_name}`}</h1>
         <p className="text-xs text-slate-500">{(lang === 'ar' ? (e.job_title_ar || e.job_title) : e.job_title)} · {e.code}</p></div>
-      <div className="ms-auto flex gap-2"><Badge tone={statusTone(e.status)}>{t('common.' + e.status) || e.status}</Badge></div></div>
+      <div className="ms-auto flex gap-2"><Badge tone={statusTone(e.status)}>{statusLabel(e.status, lang)}</Badge></div></div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label={t('emp.salary')} value={fmtMoney(e.basic_salary, cur, lang)} icon={<Wallet size={16} />} />
         <Stat label={t('leave.balance')} value={bal.reduce((a, b) => a + (Number(b.entitled) - Number(b.used)), 0)} sub={t('common.days')} icon={<CalendarDays size={16} />} tone="green" />
@@ -109,7 +110,7 @@ export default function MySpace({ tab }: { tab: string }) {
       {tasks.map((x) => <tr key={x.id} className="row-hover"><td className="td">{x.title}</td><td className="td"><Badge tone={statusTone(x.priority)}>{t('common.' + x.priority)}</Badge></td><td className="td">{fmtDate(x.due_date, lang)}</td><td className="td"><Badge tone={statusTone(x.status)}>{t('common.' + x.status) || x.status}</Badge></td></tr>)}
     </Table></Card>}
     {tab === 'profile' && <Card><CardHead title={t('nav.myProfile')} /><div className="grid gap-4 px-5 pb-5 sm:grid-cols-2">
-      {[[t('common.email'), e.email], [t('common.phone'), e.phone], [t('common.joinDate'), fmtDate(e.join_date, lang)], [t('common.type'), e.employment_type], ['National ID', e.national_id || '—'], [t('common.status'), e.status]].map(([k, v]: any, i) => <div key={i}><p className="label">{k}</p><p className="text-sm">{v || '—'}</p></div>)}
+      {[[t('common.email'), e.email], [t('common.phone'), e.phone], [t('common.joinDate'), fmtDate(e.join_date, lang)], [t('common.type'), (lang === 'ar' ? ({ full_time: 'دوام كامل', part_time: 'دوام جزئي', contract: 'عقد', intern: 'تدريب' } as any)[e.employment_type] : e.employment_type) || e.employment_type], [lang === 'ar' ? 'الرقم القومي' : 'National ID', e.national_id || '—'], [t('common.status'), statusLabel(e.status, lang)]].map(([k, v]: any, i) => <div key={i}><p className="label">{k}</p><p className="text-sm">{v || '—'}</p></div>)}
     </div></Card>}
   </div>
 }
