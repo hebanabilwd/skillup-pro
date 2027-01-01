@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { actionLabel } from '../lib/labels'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
@@ -16,7 +17,7 @@ export default function Audit() {
       {rows.map((r) => <tr key={r.id} className="row-hover">
         <td className="td whitespace-nowrap text-slate-500">{new Date(r.created_at).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB')}</td>
         <td className="td font-semibold">{r.actor_name}</td>
-        <td className="td"><Badge tone="blue">{r.action}</Badge></td>
+        <td className="td"><Badge tone="blue"><span title={r.action}>{actionLabel(r.action, lang)}</span></Badge></td>
         <td className="td text-slate-500">{r.entity}</td>
         <td className="td text-slate-500">{r.detail}</td>
       </tr>)}

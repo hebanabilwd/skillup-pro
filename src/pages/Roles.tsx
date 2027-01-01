@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { permLabel } from '../lib/labels'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
@@ -46,7 +47,7 @@ export default function Roles() {
       {rows.map((r) => <tr key={r.id} className="row-hover align-top">
         <td className="td"><div className="flex items-center gap-2"><ShieldCheck size={15} className="text-brand-600" /><div><p className="font-semibold">{lang === 'ar' ? r.name_ar : r.name_en}</p><p className="text-[11px] text-slate-400">{r.key} {r.is_system && '· system'}</p></div></div></td>
         <td className="td"><div className="flex flex-wrap gap-1">{r.permissions.includes('*') ? <Badge tone="violet">{lang === 'ar' ? 'كل الصلاحيات' : 'All permissions'}</Badge>
-          : r.permissions.slice(0, 6).map((p: string) => <Badge key={p} tone="blue">{p}</Badge>)}{r.permissions.length > 6 && <Badge tone="slate">+{r.permissions.length - 6}</Badge>}</div></td>
+          : r.permissions.slice(0, 6).map((p: string) => <Badge key={p} tone="blue"><span title={p}>{permLabel(p, lang)}</span></Badge>)}{r.permissions.length > 6 && <Badge tone="slate">+{r.permissions.length - 6}</Badge>}</div></td>
         <td className="td text-end">{can('settings.manage') && !r.permissions.includes('*') && <details><summary className="cursor-pointer text-xs font-semibold text-brand-600">{t('common.edit')}</summary>
           <div className="mt-2 grid max-h-48 grid-cols-2 gap-1 overflow-y-auto text-start">{ALL.map((p) => <button key={p} onClick={() => togglePerm(r, p)} className={`flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] ${r.permissions.includes(p) ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{r.permissions.includes(p) && <Check size={10} />}{p}</button>)}</div>
         </details>}</td>
