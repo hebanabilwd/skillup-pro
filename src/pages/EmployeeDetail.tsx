@@ -11,7 +11,9 @@ import { SUPABASE_URL, SUPABASE_KEY } from '../lib/supabase'
 export default function EmployeeDetail() {
   const { id } = useParams(); const nav = useNavigate()
   const { tenant, lang, can, profile, permissions, isSuper } = useAuth(); const { t } = useI18n(); const toast = useToast()
-  const [e, setE] = useState<any>(null); const [deps, setDeps] = useState<any[]>([]); const [att, setAtt] = useState<any[]>([]); const [leave, setLeave] = useState<any[]>([]); const [docs, setDocs] = useState<any[]>([]); const [pay, setPay] = useState<any[]>([])
+  const [e, setE] = useState<any>(null); const [deps, setDeps] = useState<any[]>([]); const [att, setAtt] = useState<any[]>([]); const [leave, setLeave] = useState<any[]>([]); const [docs, setDocs] = useState<any[]>([]); const [pay, setPay] = useState<any[]>([]); const [reqs, setReqs] = useState<any[]>([]); const [mis, setMis] = useState<any[]>([])
+  const liveLabel: any = { mission: ['في مأمورية', 'On a mission'], present: ['حاضر', 'Present'], leave: ['في إجازة', 'On leave'], absent: ['غايب', 'Absent'], not_in: ['لسه مسجلش', 'Not checked in'] }
+  const liveTone: any = { mission: 'violet', present: 'green', leave: 'blue', absent: 'red', not_in: 'slate' }
   const [tab, setTab] = useState('profile'); const [edit, setEdit] = useState(false); const [form, setForm] = useState<any>({})
   const [acc, setAcc] = useState<any>(null); const [accBusy, setAccBusy] = useState(false); const [showPw, setShowPw] = useState(false); const [accEmail, setAccEmail] = useState(''); const [accPw, setAccPw] = useState('')
   const genPw = () => { const set = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#%*-_'; const a = new Uint32Array(12); crypto.getRandomValues(a); return 'Emp' + Array.from(a).map((n) => set[n % set.length]).join('') }
@@ -66,14 +68,16 @@ export default function EmployeeDetail() {
   const load = async () => {
     const { data } = await supabase.from('employees').select('*').eq('id', id).maybeSingle()
     setE(data); setForm(data || {})
-    const [d, a, l, doc, p] = await Promise.all([
+    const [d, a, l, doc, p, rq, ms] = await Promise.all([
       supabase.from('departments').select('*'),
       supabase.from('attendance').select('*').eq('employee_id', id).order('date', { ascending: false }).limit(20),
       supabase.from('leave_balances').select('*, leave_types(name_en,name_ar,color)').eq('employee_id', id),
       supabase.from('documents').select('*').eq('employee_id', id),
       supabase.from('payroll_lines').select('*, payroll_runs(month,status)').eq('employee_id', id).limit(12),
+      supabase.from('requests').select('id,type,title,status,from_date,to_date,created_at').eq('employee_id', id).order('created_at', { ascending: false }).limit(10),
+      supabase.from('missions').select('id,destination,purpose,status,started_at,ended_at,distance_km,client_name,driver_name,transport').eq('employee_id', id).order('created_at', { ascending: false }).limit(10),
     ])
-    setDeps(d.data || []); setAtt(a.data || []); setLeave(l.data || []); setDocs(doc.data || []); setPay(p.data || [])
+    setDeps(d.data || []); setAtt(a.data || []); setLeave(l.data || []); setDocs(doc.data || []); setPay(p.data || []); setReqs(rq.data || []); setMis(ms.data || [])
   }
   useEffect(() => { load() }, [id])
 
@@ -95,6 +99,10 @@ export default function EmployeeDetail() {
     toast(t('common.saved')); load()
   }
 
+  const todayCairo = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })
+  const liveMis = mis.find((m) => m.status === 'active')
+  const todayAtt = att.find((a) => String(a.date).slice(0, 10) === todayCairo)
+  const liveKey = liveMis ? 'mission' : !todayAtt ? 'not_in' : todayAtt.status === 'on_leave' ? 'leave' : ['present', 'late', 'remote'].includes(todayAtt.status) ? 'present' : todayAtt.status === 'absent' ? 'absent' : 'not_in'
   return <div className="space-y-4">
     <button onClick={() => nav('/app/employees')} className="btn-ghost text-xs"><ArrowLeft size={14} className="rtl:rotate-180" />{t('nav.employees')}</button>
     <Card className="p-5">
@@ -104,6 +112,7 @@ export default function EmployeeDetail() {
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg font-extrabold">{lang === 'ar' ? `${e.first_name_ar || e.first_name} ${e.last_name_ar || e.last_name}` : `${e.first_name} ${e.last_name}`}</h1>
             <Badge tone={statusTone(e.status)}>{t('common.' + e.status) || e.status}</Badge>
+            <Badge tone={liveTone[liveKey]}>{lang === 'ar' ? liveLabel[liveKey][0] : liveLabel[liveKey][1]}</Badge>
             <span className="font-mono text-[11px] text-slate-400">{e.code}</span>
           </div>
           <p className="text-sm text-slate-500">{e.job_title} · {pick(deps.find((d) => d.id === e.department_id) || {}, 'name', lang)}</p>
@@ -125,12 +134,32 @@ export default function EmployeeDetail() {
       </div>
     </Card>
 
-    <Tabs value={tab} onChange={setTab} tabs={[{ key: 'profile', label: t('emp.personal') }, { key: 'attendance', label: t('emp.attendance') }, { key: 'leave', label: t('emp.leave') }, { key: 'payslips', label: t('emp.payroll') }, { key: 'documents', label: t('emp.documents') }, { key: 'account', label: lang === 'ar' ? 'حساب الدخول' : 'Login account' }]} />
+    <Tabs value={tab} onChange={setTab} tabs={[{ key: 'profile', label: t('emp.personal') }, { key: 'attendance', label: t('emp.attendance') }, { key: 'leave', label: t('emp.leave') }, { key: 'payslips', label: t('emp.payroll') }, { key: 'documents', label: t('emp.documents') }, { key: 'activity', label: lang === 'ar' ? 'الحالة والنشاط' : 'Status & activity' }, { key: 'account', label: lang === 'ar' ? 'حساب الدخول' : 'Login account' }]} />
 
     {tab === 'profile' && <Card className="p-5"><div className="grid gap-4 sm:grid-cols-2">
       {[[t('common.department'), pick(deps.find((d) => d.id === e.department_id) || {}, 'name', lang)], [t('common.branch'), '—'], [t('common.joinDate'), fmtDate(e.join_date, lang)], [t('common.type'), e.employment_type], ['National ID', e.national_id || '—'], ['Birth date', fmtDate(e.birth_date, lang)], ['Address', e.address || '—'], ['Emergency', e.emergency_name ? `${e.emergency_name} · ${e.emergency_phone}` : '—']].map(([k, v], i) =>
         <div key={i}><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{k}</p><p className="text-sm">{v || '—'}</p></div>)}
     </div></Card>}
+
+    {tab === 'activity' && <div className="space-y-4">
+      <Card><CardHead title={lang === 'ar' ? 'الرصيد المتبقي' : 'Remaining balance'} />
+        <div className="grid gap-3 px-4 pb-4 sm:grid-cols-3">
+          {leave.length === 0 && <p className="text-xs text-slate-500">{lang === 'ar' ? 'مفيش أرصدة مسجلة.' : 'No balances recorded.'}</p>}
+          {leave.map((l) => <div key={l.id} className="rounded-xl bg-slate-50 p-3 dark:bg-white/5">
+            <p className="text-[11px] font-bold text-slate-500">{lang === 'ar' ? (l.leave_types?.name_ar || l.leave_types?.name_en) : (l.leave_types?.name_en || l.leave_types?.name_ar)}</p>
+            <p className="text-lg font-extrabold">{Number(l.entitled || 0) - Number(l.used || 0)} <span className="text-xs font-semibold text-slate-400">/ {Number(l.entitled || 0)}</span></p>
+            <p className="text-[10px] text-slate-400">{lang === 'ar' ? 'مستخدم' : 'used'}: {Number(l.used || 0)}</p>
+          </div>)}
+        </div></Card>
+      <Card><CardHead title={lang === 'ar' ? 'آخر الطلبات' : 'Latest requests'} />
+        <Table head={[lang === 'ar' ? 'النوع' : 'Type', lang === 'ar' ? 'العنوان' : 'Title', lang === 'ar' ? 'من' : 'From', lang === 'ar' ? 'إلى' : 'To', t('common.status')]} empty={reqs.length === 0 ? t('common.empty') : null}>
+          {reqs.map((r) => <tr key={r.id} className="row-hover"><td className="td">{r.type}</td><td className="td">{r.title || '—'}</td><td className="td">{fmtDate(r.from_date, lang)}</td><td className="td">{fmtDate(r.to_date, lang)}</td><td className="td"><Badge tone={statusTone(r.status)}>{t('common.' + r.status) || r.status}</Badge></td></tr>)}
+        </Table></Card>
+      <Card><CardHead title={lang === 'ar' ? 'المأموريات' : 'Missions'} sub={liveMis ? (lang === 'ar' ? 'فيه مأمورية شغالة دلوقتي' : 'A mission is running now') : undefined} />
+        <Table head={[lang === 'ar' ? 'الجهة' : 'Client', lang === 'ar' ? 'السبب' : 'Purpose', lang === 'ar' ? 'البداية' : 'Start', lang === 'ar' ? 'المسافة' : 'Distance', t('common.status')]} empty={mis.length === 0 ? t('common.empty') : null}>
+          {mis.map((m) => <tr key={m.id} className="row-hover"><td className="td">{m.destination || m.client_name || '—'}{m.driver_name ? <p className="text-[11px] text-slate-400">{lang === 'ar' ? 'سائق' : 'Driver'}: {m.driver_name}</p> : null}</td><td className="td">{m.purpose || '—'}</td><td className="td">{fmtDate(m.started_at, lang)}</td><td className="td">{Number(m.distance_km || 0).toFixed(1)} km</td><td className="td"><Badge tone={statusTone(m.status) || 'slate'}>{m.status === 'active' ? (lang === 'ar' ? 'شغالة' : 'Running') : m.status}</Badge></td></tr>)}
+        </Table></Card>
+    </div>}
 
     {tab === 'attendance' && <Card><Table head={[t('common.date'), t('att.checkIn'), t('att.checkOut'), t('att.worked'), t('att.lateMin'), t('common.status')]}>
       {att.map((a) => <tr key={a.id} className="row-hover"><td className="td">{fmtDate(a.date, lang)}</td><td className="td">{fmtTime(a.check_in)}</td><td className="td">{fmtTime(a.check_out)}</td><td className="td">{Math.round((a.worked_minutes || 0) / 60)}h</td><td className="td">{a.late_minutes || 0}</td><td className="td"><Badge tone={statusTone(a.status)}>{t('att.' + a.status) || a.status}</Badge></td></tr>)}
