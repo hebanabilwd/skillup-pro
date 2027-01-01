@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useRealtime } from '../lib/realtime'
 import { useI18n } from '../lib/i18n'
+import ExportButtons from '../components/ExportButtons'
 import { Card, CardHead, Spinner, Table, Badge, statusTone, Field, Input, useToast, fmtDate, Modal } from '../components/ui'
 import { MapPin, Play, Square, Send, Check, X, Navigation, AlertTriangle } from 'lucide-react'
 import { notify } from '../lib/notify'
@@ -252,6 +253,12 @@ export default function Missions() {
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="text-xl font-extrabold tracking-tight">{canManage ? L10('المأموريات', 'Field missions') : L10('مأمورياتي', 'My missions')}</h1>
         <p className="text-xs text-slate-500">{canManage ? L10('مأموريات الموظفين: المسار، المدة، والتقرير والموافقة', 'Employee missions: route, duration, report and approval') : L10('ابدأ مأمورية، سجّل مسارك، واكتب تقريرك وابعته للمدير', 'Start a mission, record your route, write your report and send it to your manager')}</p></div>
+      <ExportButtons lang={lang} args={() => ({
+        filename: `missions-${new Date().toISOString().slice(0, 10)}`,
+        title: L10('المأموريات', 'Field missions'), tenant, lang,
+        head: [L10('الموظف', 'Employee'), L10('الجهة', 'Client'), L10('المكان', 'Place'), L10('السبب', 'Purpose'), L10('البداية', 'Start'), L10('النهاية', 'End'), L10('المسافة', 'Distance'), L10('السائق', 'Driver'), L10('الحالة', 'Status')],
+        rows: visible.map((m: any) => [empName(m.employee_id), m.destination || m.client_name || '', m.place_address || '', m.purpose || '', cairoDateTime(m.started_at, lang), cairoDateTime(m.ended_at, lang), Number(m.distance_km || 0).toFixed(2), m.driver_name || '', statusLabel(m.status)]),
+      })} />
     </div>
 
     {!canManage && !active && !showForm && <Card className="border-brand-200/70 bg-gradient-to-l from-brand-50/70 to-white dark:from-white/5 dark:to-transparent">

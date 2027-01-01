@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useRealtime } from '../lib/realtime'
 import { useI18n, pick } from '../lib/i18n'
+import ExportButtons from '../components/ExportButtons'
 import { Card, Badge, statusTone, Spinner, Table, fmtDate, Tabs, useToast, Modal, Field, Input, Select } from '../components/ui'
 import { Check, X, Clock } from 'lucide-react'
 
@@ -97,7 +98,17 @@ export default function Requests({ onlyLeave = false }: { onlyLeave?: boolean })
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="text-xl font-extrabold tracking-tight">{onlyLeave ? t('nav.leave') : t('nav.requests')}</h1><p className="text-xs text-slate-500">{list.length} {lang === 'ar' ? 'طلب' : 'requests'}</p></div>
-      {can('employees.manage') && <div className="flex justify-end"><button onClick={() => { setAssignOpen(true); loadOrg() }} className="btn-outline text-xs">{lang === 'ar' ? 'تعيين مدير للقسم' : 'Assign a department manager'}</button></div>}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <ExportButtons lang={lang} args={() => ({
+          filename: `requests-${new Date().toISOString().slice(0, 10)}`,
+          title: onlyLeave ? (lang === 'ar' ? 'الإجازات' : 'Leave') : (lang === 'ar' ? 'الطلبات' : 'Requests'),
+          subtitle: tab === 'all' ? undefined : t('common.' + tab),
+          tenant, lang,
+          head: [lang === 'ar' ? 'النوع' : 'Type', lang === 'ar' ? 'الموظف' : 'Employee', lang === 'ar' ? 'العنوان' : 'Title', lang === 'ar' ? 'السبب' : 'Reason', lang === 'ar' ? 'من' : 'From', lang === 'ar' ? 'إلى' : 'To', lang === 'ar' ? 'الأيام' : 'Days', lang === 'ar' ? 'الحالة' : 'Status'],
+          rows: list.map((r: any) => [r.type, `${r.employees?.first_name || ''} ${r.employees?.last_name || ''}`.trim(), r.title || '', r.reason || '', r.from_date || '', r.to_date || '', r.days || '', r.status]),
+        })} />
+        {can('employees.manage') && <button onClick={() => { setAssignOpen(true); loadOrg() }} className="btn-outline text-xs">{lang === 'ar' ? 'تعيين مدير للقسم' : 'Assign a department manager'}</button>}
+      </div>
       <Tabs value={tab} onChange={setTab} tabs={[{ key: 'pending', label: t('common.pending') }, { key: 'approved', label: t('common.approved') }, { key: 'rejected', label: t('common.rejected') }, { key: 'all', label: t('common.all') }]} />
     </div>
     <Card><Table head={[t('common.type'), t('common.name'), t('common.reason'), t('common.date'), t('common.status'), '']} empty={list.length === 0 ? t('common.empty') : null}>
