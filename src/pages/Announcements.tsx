@@ -34,7 +34,16 @@ export default function Announcements() {
     if (!payload.department_id) delete payload.department_id
     const { error } = await supabase.from('announcements').insert(payload)
     if (error) return toast(error.message, 'err')
-    await notify({ tenantId: tenant.id, title: `Announcement: ${f.title}`, titleAr: `إعلان: ${f.title}`, kind: 'announcement' })
+    const nTitle = `Announcement: ${f.title}`, nTitleAr = `إعلان: ${f.title}`
+    if (payload.department_id) {
+      // Department announcement: only the people in that department get the notification.
+      const { data: emps } = await supabase.from('employees').select('id').eq('department_id', payload.department_id)
+      const empIds = (emps || []).map((e: any) => e.id)
+      const { data: profs } = empIds.length ? await supabase.from('profiles').select('id').in('employee_id', empIds) : { data: [] } as any
+      await Promise.all(((profs || []) as any[]).map((p) => notify({ tenantId: tenant.id, profileId: p.id, title: nTitle, titleAr: nTitleAr, kind: 'announcement' })))
+    } else {
+      await notify({ tenantId: tenant.id, title: nTitle, titleAr: nTitleAr, kind: 'announcement' })
+    }
     toast(t('common.saved')); setOpen(false); setF({ title: '', title_ar: '', body: '', body_ar: '', department_id: '' }); load()
   }
   if (loading) return <Spinner />
