@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react'
 import { cycleLabel } from '../lib/labels'
 import { supabase } from '../lib/supabase'
+import { useManagedEmployeeIds, inScope } from '../lib/scope'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
 import { Card, CardHead, Badge, statusTone, Spinner, Table, Progress, fmtDate, Stat } from '../components/ui'
 import { Target, TrendingUp } from 'lucide-react'
 export default function Performance() {
   const { lang } = useAuth(); const { t } = useI18n()
+  const managed = useManagedEmployeeIds()
   const [cycles, setCycles] = useState<any[]>([]); const [rows, setRows] = useState<any[]>([]); const [emps, setEmps] = useState<any[]>([]); const [loading, setLoading] = useState(true)
   useEffect(() => { (async () => {
     const [c, r, e] = await Promise.all([supabase.from('review_cycles').select('*'), supabase.from('reviews').select('*'), supabase.from('employees').select('id,first_name,last_name,first_name_ar,last_name_ar,code')])
-    setCycles(c.data || []); setRows(r.data || []); setEmps(e.data || []); setLoading(false) })() }, [])
+    setCycles(c.data || []); setRows((r.data || []).filter((x: any) => inScope(managed, x.employee_id))); setEmps((e.data || []).filter((x: any) => inScope(managed, x.id))); setLoading(false) })() }, [managed])
   const emp = (id: string) => emps.find((e) => e.id === id) || {}
   if (loading) return <Spinner />
   const avg = rows.filter((r) => r.final_score).reduce((a, r) => a + Number(r.final_score), 0) / Math.max(1, rows.filter((r) => r.final_score).length)

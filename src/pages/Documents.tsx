@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { useManagedEmployeeIds, inScope } from '../lib/scope'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
 import { cn, Card, Badge, Spinner, Table, fmtDate, useToast, Modal, Field, Input, Select, downloadCSV } from '../components/ui'
@@ -12,8 +13,9 @@ export default function Documents() {
   const [catFilter, setCatFilter] = useState('')
   const CATS: [string, string, string][] = [['contract', 'عقد', 'Contract'], ['id', 'إثبات هوية', 'ID'], ['certificate', 'شهادة', 'Certificate'], ['letter', 'خطاب', 'Letter'], ['policy', 'سياسة', 'Policy'], ['other', 'أخرى', 'Other']]
   const catLabel = (c: string) => { const m = CATS.find((x) => x[0] === c); return m ? (lang === 'ar' ? m[1] : m[2]) : c }
-  const load = async () => { const [r, e] = await Promise.all([supabase.from('documents').select('*').order('uploaded_at', { ascending: false }), supabase.from('employees').select('id,first_name,last_name')]); setRows(r.data || []); setEmps(e.data || []); setLoading(false) }
-  useEffect(() => { load() }, [])
+  const managed = useManagedEmployeeIds()
+  const load = async () => { const [r, e] = await Promise.all([supabase.from('documents').select('*').order('uploaded_at', { ascending: false }), supabase.from('employees').select('id,first_name,last_name')]); setRows((r.data || []).filter((x: any) => inScope(managed, x.employee_id))); setEmps((e.data || []).filter((x: any) => inScope(managed, x.id))); setLoading(false) }
+  useEffect(() => { load() }, [managed])
   const add = async () => {
     if (!file) return toast(lang === 'ar' ? 'اختار ملف الأول' : 'Choose a file first', 'err')
     setBusy(true)

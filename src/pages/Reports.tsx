@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { useManagedEmployeeIds, inScope } from '../lib/scope'
 import { useAuth } from '../lib/auth'
 import { useI18n, pick } from '../lib/i18n'
 import { Card, CardHead, Spinner, Table, fmtDate, fmtMoney, downloadCSV, Tabs, Stat, BarChart } from '../components/ui'
@@ -30,7 +31,7 @@ export default function Reports() {
       supabase.from('departments').select('*'),
       supabase.from('tasks').select('id,title,assignee_id,status,due_date'),
       supabase.from('holidays').select('day,name_ar,name_en,is_workday').gte('day', from).lte('day', to)])
-    setEmps(e.data || []); setAtt(a.data || []); setReqs(r.data || []); setLines(l.data || []); setDeps(d.data || []); setTasks(tk.data || []); setHols(ho.data || []); setLoading(false) })() }, [from, to])
+    setEmps((e.data || []).filter((x: any) => inScope(managed, x.id))); setAtt((a.data || []).filter((x: any) => inScope(managed, x.employee_id))); setReqs((r.data || []).filter((x: any) => inScope(managed, x.employee_id))); setLines(l.data || []); setDeps(d.data || []); setTasks(tk.data || []); setHols(ho.data || []); setLoading(false) })() }, [from, to, managed])
 
   const cur = tenant?.currency || 'EGP'
   const L = (k: string, en: string) => (lang === 'ar' ? k : en)

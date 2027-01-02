@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { useManagedEmployeeIds, inScope } from '../lib/scope'
 import { useAuth } from '../lib/auth'
 import { useI18n, pick } from '../lib/i18n'
 import { statusLabel, Card, CardHead, Badge, statusTone, Spinner, fmtDate, useToast, Modal, Field, Input } from '../components/ui'
@@ -8,8 +9,9 @@ export default function Training() {
   const { tenant, lang, can, profile } = useAuth(); const { t } = useI18n(); const toast = useToast()
   const [rows, setRows] = useState<any[]>([]); const [parts, setParts] = useState<any[]>([]); const [emps, setEmps] = useState<any[]>([]); const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState(false); const [f, setF] = useState<any>({ title: '', provider: '', start_date: '', end_date: '', seats: 15, status: 'planned', description: '' })
-  const load = async () => { const [r, p, e] = await Promise.all([supabase.from('trainings').select('*').order('start_date'), supabase.from('training_participants').select('*'), supabase.from('employees').select('id,first_name,last_name')]); setRows(r.data || []); setParts(p.data || []); setEmps(e.data || []); setLoading(false) }
-  useEffect(() => { load() }, [])
+  const managed = useManagedEmployeeIds()
+  const load = async () => { const [r, p, e] = await Promise.all([supabase.from('trainings').select('*').order('start_date'), supabase.from('training_participants').select('*'), supabase.from('employees').select('id,first_name,last_name')]); setRows(r.data || []); setParts((p.data || []).filter((x: any) => inScope(managed, x.employee_id))); setEmps((e.data || []).filter((x: any) => inScope(managed, x.id))); setLoading(false) }
+  useEffect(() => { load() }, [managed])
   const add = async () => {
     const { error } = await supabase.from('trainings').insert({ ...f, tenant_id: tenant.id, seats: Number(f.seats) })
     if (error) return toast(error.message, 'err')
