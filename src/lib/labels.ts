@@ -81,6 +81,14 @@ export const detailLabel = (d: string, lang: string) => {
   return d
 }
 
+// Review cycles are created with English names like "H2 2026 Performance Review".
+export const cycleLabel = (name: string, lang: string) => {
+  if (lang !== 'ar' || !name) return name || ''
+  const m = name.match(/^H([12])\s+(\d{4})\s+Performance Review$/i)
+  if (m) return `تقييم الأداء — النصف ${m[1] === '1' ? 'الأول' : 'الثاني'} ${m[2]}`
+  return name
+}
+
 export const entityLabel = (k: string, lang: string) => { const m = ENTITIES[k]; return m ? (lang === 'ar' ? m[0] : m[1]) : k }
 export const permLabel = (k: string, lang: string) => { const m = PERMS[k]; return m ? (lang === 'ar' ? m[0] : m[1]) : k }
 export const actionLabel = (k: string, lang: string) => { const m = ACTIONS[k]; return m ? (lang === 'ar' ? m[0] : m[1]) : k }

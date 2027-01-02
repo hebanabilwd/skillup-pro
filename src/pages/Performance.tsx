@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { cycleLabel } from '../lib/labels'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
@@ -14,7 +15,7 @@ export default function Performance() {
   if (loading) return <Spinner />
   const avg = rows.filter((r) => r.final_score).reduce((a, r) => a + Number(r.final_score), 0) / Math.max(1, rows.filter((r) => r.final_score).length)
   return <div className="space-y-4">
-    <div><h1 className="text-xl font-extrabold tracking-tight">{t('nav.performance')}</h1><p className="text-xs text-slate-500">{cycles[0]?.name} · {rows.length} {t('perf.reviews')}</p></div>
+    <div><h1 className="text-xl font-extrabold tracking-tight">{t('nav.performance')}</h1><p className="text-xs text-slate-500">{cycleLabel(cycles[0]?.name, lang)} · {rows.length} {t('perf.reviews')}</p></div>
     <div className="grid gap-3 sm:grid-cols-3">
       <Stat label={t('perf.final')} value={avg.toFixed(1)} sub="/ 5" icon={<Target size={18} />} />
       <Stat label={t('common.completed')} value={rows.filter((r) => r.status === 'completed').length} icon={<TrendingUp size={18} />} tone="green" />
