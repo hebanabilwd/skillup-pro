@@ -45,7 +45,7 @@ export default function Announcements() {
       {rows.map((a) => <Card key={a.id} className="p-4">
         <div className="flex items-start gap-3"><div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-600"><Megaphone size={16} /></div>
           <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="text-sm font-bold">{pick(a, 'title', lang)}</p>
-            <Badge tone={a.department_id ? 'info' : 'neutral'}>{depName(a.department_id)}</Badge></div>
+            <Badge tone={a.department_id ? 'blue' : 'slate'}>{depName(a.department_id)}</Badge></div>
             <p className="text-[11px] text-slate-400">{a.created_by} · {fmtDate(a.published_at, lang)}</p>
             <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{pick(a, 'body', lang)}</p></div></div>
       </Card>)}
