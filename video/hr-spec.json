@@ -1,0 +1,184 @@
+{
+ "scenes": [
+  {
+   "image": "/downloads/cloud-browser-20270101-120743.png",
+   "audio": "/downloads/1-0736f5aa.wav",
+   "seconds": 8.52,
+   "title": "لوحة التحكم",
+   "subtitle": "دي لوحة التحكم. أول حاجة بتشوفيها كل يوم: الموظفين والحضور والإجازات.",
+   "focus": [
+    0,
+    0,
+    1280,
+    720
+   ],
+   "highlight": [
+    24,
+    148,
+    1030,
+    60
+   ],
+   "zoom": 0.07
+  },
+  {
+   "image": "/downloads/cloud-browser-20270101-153518.png",
+   "audio": "/downloads/2-4a1ce8b9.wav",
+   "seconds": 7.28,
+   "title": "الموظفون",
+   "subtitle": "هنا كل الموظفين. تقدري تفلتري بالقسم أو بالحالة، وتضيفي موظف جديد.",
+   "focus": [
+    0,
+    0,
+    1280,
+    720
+   ],
+   "highlight": [
+    24,
+    88,
+    145,
+    38
+   ],
+   "zoom": 0.07
+  },
+  {
+   "image": "/downloads/cloud-browser-20270101-120057.png",
+   "audio": "/downloads/3-d6ba742d.wav",
+   "seconds": 6.96,
+   "title": "الحضور",
+   "subtitle": "الحضور بيفرّق بين الغياب والعطلة. أول يناير عطلة، فالغياب صفر.",
+   "focus": [
+    0,
+    0,
+    1280,
+    720
+   ],
+   "highlight": [
+    283,
+    188,
+    228,
+    92
+   ],
+   "zoom": 0.07
+  },
+  {
+   "image": "/downloads/cloud-browser-20270101-120043.png",
+   "audio": "/downloads/4-1058554d.wav",
+   "seconds": 5.76,
+   "title": "الأعياد والعطلات",
+   "subtitle": "من هنا إنتي اللي بتحددي كل يوم: عطلة رسمية ولا يوم عمل.",
+   "focus": [
+    0,
+    0,
+    1280,
+    720
+   ],
+   "highlight": [
+    253,
+    352,
+    112,
+    34
+   ],
+   "zoom": 0.07
+  },
+  {
+   "image": "/downloads/cloud-browser-20270101-120804.png",
+   "audio": "/downloads/5-237288d4.wav",
+   "seconds": 5.92,
+   "title": "التقارير",
+   "subtitle": "التقارير بتجيب نفس الأرقام اللي على الشاشة، لأي فترة تختاريها.",
+   "focus": [
+    0,
+    0,
+    1280,
+    720
+   ],
+   "highlight": [
+    357,
+    315,
+    315,
+    105
+   ],
+   "zoom": 0.07
+  },
+  {
+   "image": "/downloads/cloud-browser-20270101-073013.png",
+   "audio": "/downloads/6-19d82acf.wav",
+   "seconds": 5.8,
+   "title": "التصدير",
+   "subtitle": "وأي شاشة فيها تصدير: إكسل أو بي دي إف بهيدر الشركة.",
+   "focus": [
+    0,
+    0,
+    1280,
+    720
+   ],
+   "highlight": [
+    443,
+    18,
+    145,
+    30
+   ],
+   "zoom": 0.07
+  },
+  {
+   "image": "/downloads/cloud-browser-20270102-081625.png",
+   "audio": "/downloads/7-962a3d78.wav",
+   "seconds": 5.48,
+   "title": "الهيكل التنظيمي",
+   "subtitle": "الهيكل التنظيمي بيوريكي كل قسم ومديره وفريقه.",
+   "focus": [
+    0,
+    0,
+    1280,
+    720
+   ],
+   "highlight": [
+    852,
+    316,
+    84,
+    22
+   ],
+   "zoom": 0.07
+  },
+  {
+   "image": "/downloads/cloud-browser-20270101-152236.png",
+   "audio": "/downloads/8-109388fe.wav",
+   "seconds": 4.12,
+   "title": "الأدوار والصلاحيات",
+   "subtitle": "الأدوار بتحددي مين يشوف إيه ويعمل إيه.",
+   "focus": [
+    0,
+    0,
+    1280,
+    720
+   ],
+   "highlight": [
+    30,
+    338,
+    620,
+    34
+   ],
+   "zoom": 0.07
+  },
+  {
+   "image": "/downloads/cloud-browser-20270101-152708.png",
+   "audio": "/downloads/9-2fe2b1d4.wav",
+   "seconds": 5.64,
+   "title": "سجل النشاط",
+   "subtitle": "وكل حركة بتتسجل في سجل النشاط. كده الشغل تحت السيطرة.",
+   "focus": [
+    0,
+    0,
+    1280,
+    720
+   ],
+   "highlight": [
+    30,
+    186,
+    975,
+    44
+   ],
+   "zoom": 0.07
+  }
+ ]
+}

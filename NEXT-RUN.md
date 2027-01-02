@@ -20,6 +20,16 @@ Supabase project iwxtafkfgligjzrsxqjs. Build the APK with `bash android/build-ap
 - Org: manager badge "مدير الإدارة" + "مدير + N موظف" (only shows for departments with manager_id set).
 - Fixed: white screen caused by CalendarOff used in Layout without import; added dist/404.html.
 
+## Videos (2 Jan)
+- `video/make_walkthrough.py` builds a screencast-style walkthrough: per scene a real screenshot,
+  slow push-in, yellow highlight ring on the described control, navy/violet lower-third bottom-left,
+  clean subtitle (Noto Sans Arabic via raqm). Frames are piped to ffmpeg; render in two halves
+  (FROM=0 TO=5 then FROM=5 TO=9) with the same work dir, because one call cannot exceed ~115s.
+- HR video: `video/hr-spec.json` + the 9 narration WAVs in /downloads (1-0736f5aa.wav ... 9-2fe2b1d4.wav).
+  Output /downloads/skillup-hr-v2.mp4 (55s, 1920x1080). Awaiting the user's verdict on rhythm/labels.
+- Remaining three videos (employee, department manager, platform owner) need screenshots captured while
+  signed in as each role; scripts are in VIDEO-SCRIPTS.md.
+
 ## Open
 - APK v1.2 (versionCode 2) is BUILT at android/build/aligned.apk, UNSIGNED. Signing needs the keystore
   password via `tools vault write-file --name "SkillUp Pro APK signing keystore"` (user approval pending).
