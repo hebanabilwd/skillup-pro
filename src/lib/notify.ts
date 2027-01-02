@@ -14,6 +14,10 @@ export async function notify({ tenantId, profileId = null, title, titleAr, body,
     kind,
   })
   if (error) return
+  // Push to phones and closed tabs. Fire-and-forget: the in-app row is already written.
+  try {
+    supabase.functions.invoke('push', { body: { tenantId, profileId, title, titleAr: titleAr || title, body: body || '', url: './#/app/notifications' } }).catch(() => {})
+  } catch { /* functions not deployed yet */ }
   // In the Android shell the page posts the notification natively: the text crosses the
   // bridge as a Java string, so Arabic is never decoded from bytes (that was the "?????").
   const native = typeof window !== 'undefined' ? (window as any).SkillUpNative : undefined

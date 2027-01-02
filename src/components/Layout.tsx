@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
 import { cn, Avatar, Badge, fmtDate } from './ui'
 import { supabase } from '../lib/supabase'
+import { enablePush, pushEnabled, pushSupported } from '../lib/push'
 import logo from '../assets/logo.jpg'
 import {
   LayoutDashboard, Users, Clock, CalendarDays, Inbox, Wallet, UserPlus, Target, GraduationCap,
@@ -70,6 +71,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const nav = useNavigate()
   const [open, setOpen] = useState(false)
   const [notifs, setNotifs] = useState<any[]>([])
+  const [pushOn, setPushOn] = useState(false)
+  const [pushMsg, setPushMsg] = useState('')
   const [showNotifs, setShowNotifs] = useState(false)
   useEffect(() => {
     document.body.style.overflow = open ? 'hidden' : ''
@@ -84,6 +87,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const isDeptMgr = ['department_manager', 'team_lead'].includes(String((role as any)?.key || ''))
   const base = isSuper ? platformGroups : groups.map((g) => ({ ...g, items: g.items.filter((i) => (!i.perm || can(i.perm)) && !(isDeptMgr && MANAGER_HIDDEN.includes(i.to))) })).filter((g) => g.items.length)
   const brand = tenant?.primary_color || '#1E3A8A'
+  useEffect(() => { if (pushSupported()) pushEnabled().then(setPushOn).catch(() => {}) }, [])
   const unread = notifs.filter((n) => !n.read_at).length
 
   const Sidebar = (onClose?: () => void) => (
@@ -158,6 +162,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <p className="text-[10px] text-slate-400">{fmtDate(n.created_at, lang)}</p>
               </div>)}
               <button className="mt-1 w-full rounded-lg px-2 py-1.5 text-center text-[11px] font-bold text-brand-600 hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => { setShowNotifs(false); nav('/app/notifications') }}>{lang === 'ar' ? 'كل الإشعارات' : 'View all notifications'}</button>
+              {pushSupported() && profile && tenant && !pushOn && <button className="mt-1 w-full rounded-lg bg-brand-600 px-2 py-1.5 text-center text-[11px] font-bold text-white hover:bg-brand-700" onClick={async () => { const r = await enablePush(profile.id, tenant.id); setPushMsg(r.message); if (r.ok) setPushOn(true) }}>{lang === 'ar' ? 'شغّل الإشعارات على الجهاز ده' : 'Turn on notifications on this device'}</button>}
+              {pushOn && <p className="mt-1 px-2 text-center text-[10px] font-bold text-emerald-600">{lang === 'ar' ? 'الإشعارات شغالة على الجهاز ده' : 'Notifications are on for this device'}</p>}
+              {pushMsg && !pushOn && <p className="mt-1 px-2 text-center text-[10px] text-rose-500">{pushMsg}</p>}
             </div>}
           </div>
         </div>
