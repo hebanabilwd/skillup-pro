@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { useManagedDepartmentIds } from '../lib/scope'
 import { useI18n, pick } from '../lib/i18n'
 import { statusLabel, Card, CardHead, Badge, statusTone, Spinner, useToast, Modal, Field, Input, fmtDate, Tabs, Progress } from '../components/ui'
 import { Plus, Users, ArrowRight, Briefcase } from 'lucide-react'
@@ -14,11 +15,16 @@ export default function Recruitment() {
   const [vf, setVf] = useState<any>({ title: '', location: 'Cairo', openings: 1, status: 'open', description: '', requirements: '' })
   const [cf, setCf] = useState<any>({ full_name: '', email: '', phone: '', source: 'LinkedIn', vacancy_id: '' })
 
+  const managedDeps = useManagedDepartmentIds()
   const load = async () => {
     const [v, c] = await Promise.all([supabase.from('vacancies').select('*').order('posted_at', { ascending: false }), supabase.from('candidates').select('*').order('applied_at', { ascending: false })])
-    setVacs(v.data || []); setCands(c.data || []); setLoading(false)
+    const mds = managedDeps
+    const vv = mds ? ((v.data || []) as any[]).filter((x) => !x.department_id || mds.includes(x.department_id)) : (v.data || [])
+    const keep = new Set(vv.map((x: any) => x.id))
+    const cc = mds ? ((c.data || []) as any[]).filter((x) => !x.vacancy_id || keep.has(x.vacancy_id)) : (c.data || [])
+    setVacs(vv); setCands(cc); setLoading(false)
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [managedDeps])
 
   const addVac = async () => {
     const { error } = await supabase.from('vacancies').insert({ ...vf, tenant_id: tenant.id, openings: Number(vf.openings), created_by: profile.full_name })

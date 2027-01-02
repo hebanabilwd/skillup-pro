@@ -39,3 +39,22 @@ export async function resolveManagedIds(restricted: boolean, employeeId?: string
   const list = (emps || []).map((e: any) => e.id)
   return list.length ? list : [employeeId]
 }
+
+// Department ids a department manager is responsible for (null = unrestricted).
+export function useManagedDepartmentIds(): string[] | null {
+  const { profile, role } = useAuth()
+  const [ids, setIds] = useState<string[] | null>(null)
+  const key = String((role as any)?.key || '')
+  const restricted = key === 'department_manager' || key === 'team_lead'
+  const empId = profile?.employee_id || null
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      if (!restricted || !empId) { if (alive) setIds(null); return }
+      const { data } = await supabase.from('departments').select('id').eq('manager_id', empId)
+      if (alive) setIds((data || []).map((d: any) => d.id))
+    })()
+    return () => { alive = false }
+  }, [restricted, empId])
+  return restricted ? ids : null
+}
