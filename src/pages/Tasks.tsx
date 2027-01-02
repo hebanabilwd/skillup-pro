@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { useManagedEmployeeIds, inScope } from '../lib/scope'
 import { notify } from '../lib/notify'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
@@ -13,11 +14,13 @@ export default function Tasks() {
   const [open, setOpen] = useState(false); const [detail, setDetail] = useState<any>(null); const [comments, setComments] = useState<any[]>([]); const [text, setText] = useState('')
   const [f, setF] = useState<any>({ title: '', description: '', assignee_id: '', priority: 'medium', status: 'todo', due_date: '' })
 
+  const managed = useManagedEmployeeIds()
+
   const load = async () => {
     const [r, e] = await Promise.all([supabase.from('tasks').select('*').order('created_at', { ascending: false }), supabase.from('employees').select('id,first_name,last_name')])
-    setRows(r.data || []); setEmps(e.data || []); setLoading(false)
+    setRows((r.data || []).filter((x: any) => inScope(managed, x.assignee_id))); setEmps((e.data || []).filter((x: any) => inScope(managed, x.id))); setLoading(false)
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [managed])
   const add = async () => {
     const { error } = await supabase.from('tasks').insert({ ...f, tenant_id: tenant.id, assignee_id: f.assignee_id || null, due_date: f.due_date || null, created_by: profile.full_name })
     await notify({ tenantId: tenant.id, title: `New task: ${f.title}`, titleAr: `مهمة جديدة: ${f.title}`, body: f.priority ? `Priority: ${f.priority}` : undefined, kind: 'task' })

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { supabase } from '../lib/supabase'
+import { useManagedEmployeeIds, inScope } from '../lib/scope'
 import { useAuth } from '../lib/auth'
 import { useRealtime } from '../lib/realtime'
 import { useI18n } from '../lib/i18n'
@@ -95,12 +96,14 @@ export default function Missions() {
   const canManage = can('employees.manage')
   const canApprove = canManage || can('leave.approve')
 
+  const managed = useManagedEmployeeIds()
+
   const load = async () => {
     const [m, e] = await Promise.all([
       supabase.from('missions').select('*').order('created_at', { ascending: false }).limit(200),
       supabase.from('employees').select('id,code,first_name,last_name').order('code'),
     ])
-    setRows(m.data || []); setEmps(e.data || [])
+    setRows((m.data || []).filter((x: any) => inScope(managed, x.employee_id))); setEmps((e.data || []).filter((x: any) => inScope(managed, x.id)))
     const dr = await supabase.rpc('list_drivers')
     setDrivers(((dr.data || []) as any[]))
     const mine = (m.data || []).find((x: any) => x.employee_id === (profile?.employee_id || myEmp) && x.status === 'active')
@@ -110,7 +113,7 @@ export default function Missions() {
       return mine || null
     })
   }
-  useEffect(() => { load(); if (profile?.employee_id) setMyEmp(profile.employee_id) }, [profile])
+  useEffect(() => { load(); if (profile?.employee_id) setMyEmp(profile.employee_id) }, [profile, managed])
   useRealtime(['missions','mission_points'], load)
 
   const empName = (id: string) => { const e = emps.find((x) => x.id === id); return e ? `${e.first_name} ${e.last_name}`.trim() : '—' }

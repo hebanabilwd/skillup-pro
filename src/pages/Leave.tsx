@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { useManagedEmployeeIds, inScope } from '../lib/scope'
 import { notify } from '../lib/notify'
 import { useAuth } from '../lib/auth'
 import { useRealtime } from '../lib/realtime'
@@ -15,15 +16,18 @@ export default function Leave() {
   const [types, setTypes] = useState<any[]>([]); const [bal, setBal] = useState<any[]>([]); const [emps, setEmps] = useState<any[]>([]); const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState(false); const [noBalance, setNoBalance] = useState<null | 'leave' | 'permission'>(null); const [form, setForm] = useState<any>({ type: 'leave', leave_type_id: '', from_date: '', to_date: '', reason: '', title: '' })
 
+  const managed = useManagedEmployeeIds()
+  const keep = (x: any) => inScope(managed, x?.employee_id ?? x?.id)
+
   const load = async () => {
     const [ty, b, e] = await Promise.all([
       supabase.from('leave_types').select('*'),
       supabase.from('leave_balances').select('*, employees(first_name,last_name,first_name_ar,last_name_ar,code), leave_types(name_en,name_ar,color)'),
       supabase.from('employees').select('id,first_name,last_name,first_name_ar,last_name_ar,code').neq('status', 'archived'),
     ])
-    setTypes(ty.data || []); setBal(b.data || []); setEmps(e.data || []); setLoading(false)
+    setTypes(ty.data || []); setBal((b.data || []).filter(keep)); setEmps((e.data || []).filter(keep)); setLoading(false)
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [managed])
   useRealtime(['requests'], load)
 
   const submit = async () => {

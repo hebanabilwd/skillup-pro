@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { useManagedEmployeeIds, inScope } from '../lib/scope'
 import { useAuth } from '../lib/auth'
 import { useRealtime } from '../lib/realtime'
 import { useI18n } from '../lib/i18n'
@@ -15,6 +16,9 @@ export default function Attendance() {
   const [sf, setSf] = useState<any>({ name: '', start_time: '09:00', end_time: '17:00', grace_minutes: 15 })
   const [openCorr, setOpenCorr] = useState(false); const [cf, setCf] = useState<any>({ date: today(), check_in: '09:00', check_out: '17:00', reason: '' })
 
+  const managed = useManagedEmployeeIds()
+  const keep = (x: any) => inScope(managed, x?.employee_id ?? x?.id)
+
   const load = async () => {
     const from = new Date(); from.setDate(from.getDate() - 30)
     const [e, r, m, sh, co, ho] = await Promise.all([
@@ -25,9 +29,9 @@ export default function Attendance() {
       supabase.from('attendance_corrections').select('*, employees(first_name,last_name,code)').order('created_at', { ascending: false }),
       supabase.from('holidays').select('day,name_ar,name_en,estimated,is_workday').gte('day', `${date.slice(0, 4)}-01-01`).lte('day', `${date.slice(0, 4)}-12-31`),
     ])
-    setAllEmps(e.data || []); setRecs(r.data || []); setMonth(m.data || []); setShifts(sh.data || []); setCorr(co.data || []); setHols(ho.data || []); setLoading(false)
+    setAllEmps((e.data || []).filter(keep)); setRecs((r.data || []).filter(keep)); setMonth((m.data || []).filter(keep)); setShifts(sh.data || []); setCorr((co.data || []).filter(keep)); setHols(ho.data || []); setLoading(false)
   }
-  useEffect(() => { load() }, [date])
+  useEffect(() => { load() }, [date, managed])
   useRealtime(['attendance'], load)
 
   const holidayMap = useMemo(() => { const m: Record<string, any> = {}; hols.forEach((h) => { m[h.day] = h }); return m }, [hols])

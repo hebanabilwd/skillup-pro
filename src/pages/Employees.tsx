@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { useManagedEmployeeIds, inScope } from '../lib/scope'
 import { useAuth } from '../lib/auth'
 import { useRealtime } from '../lib/realtime'
 import { useI18n, pick } from '../lib/i18n'
@@ -19,6 +20,8 @@ export default function Employees() {
   const [loading, setLoading] = useState(true); const [open, setOpen] = useState(false); const [form, setForm] = useState<any>(blank); const [busy, setBusy] = useState(false); const [imp, setImp] = useState(false)
   const [att, setAtt] = useState<any[]>([]); const [mis, setMis] = useState<any[]>([]); const [live, setLive] = useState('')
 
+  const managed = useManagedEmployeeIds()
+
   const load = async () => {
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })
     const [e, d, b, a, m] = await Promise.all([
@@ -28,9 +31,9 @@ export default function Employees() {
       supabase.from('attendance').select('employee_id,status,date').eq('date', today),
       supabase.from('missions').select('employee_id,status').eq('status', 'active'),
     ])
-    setRows(e.data || []); setDeps(d.data || []); setBranches(b.data || []); setAtt(a.data || []); setMis(m.data || []); setLoading(false)
+    setRows((e.data || []).filter((x: any) => inScope(managed, x.id))); setDeps(d.data || []); setBranches(b.data || []); setAtt((a.data || []).filter((x: any) => inScope(managed, x.employee_id))); setMis((m.data || []).filter((x: any) => inScope(managed, x.employee_id))); setLoading(false)
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [managed])
   useRealtime(['employees', 'attendance', 'missions'], load)
 
   // live status: an active mission beats attendance, attendance beats "not checked in"
