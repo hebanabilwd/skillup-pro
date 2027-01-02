@@ -45,6 +45,13 @@ const ACTIONS: Record<string, [string, string]> = {
   'calendar.day_removed': ['حذف يوم من التقويم', 'Calendar day removed'],
   'attendance.approved': ['اعتماد تصحيح حضور', 'Attendance correction approved'],
   'attendance.rejected': ['رفض تصحيح حضور', 'Attendance correction rejected'],
+  'user.password_reset': ['إعادة تعيين باسورد', 'Password reset'],
+  'user.email_changed': ['تعديل إيميل الأدمن', 'Admin email changed'],
+  'tenant.created': ['إنشاء شركة', 'Company created'],
+  'tenant.deleted': ['حذف شركة', 'Company deleted'],
+  'tenant.suspended': ['إيقاف شركة', 'Company suspended'],
+  'tenant.active': ['تنشيط شركة', 'Company activated'],
+  'backup.downloaded': ['تنزيل نسخة احتياطية', 'Backup downloaded'],
 }
 
 const ENTITIES: Record<string, [string, string]> = {
@@ -90,5 +97,14 @@ export const cycleLabel = (name: string, lang: string) => {
 }
 
 export const entityLabel = (k: string, lang: string) => { const m = ENTITIES[k]; return m ? (lang === 'ar' ? m[0] : m[1]) : k }
+const MODULES: Record<string, [string, string]> = {
+  employees: ['الموظفون', 'Employees'], attendance: ['الحضور', 'Attendance'], leave: ['الإجازات', 'Leave'],
+  requests: ['الطلبات', 'Requests'], payroll: ['الرواتب', 'Payroll'], recruitment: ['التوظيف', 'Recruitment'],
+  performance: ['الأداء', 'Performance'], training: ['التدريب', 'Training'], tasks: ['المهام', 'Tasks'],
+  documents: ['المستندات', 'Documents'], reports: ['التقارير', 'Reports'], announcements: ['الإعلانات', 'Announcements'],
+  org: ['الهيكل التنظيمي', 'Org chart'], missions: ['المأموريات', 'Missions'], settings: ['الإعدادات', 'Settings'],
+}
+export const moduleLabel = (k: string, lang: string) => { const m = MODULES[k]; return m ? (lang === 'ar' ? m[0] : m[1]) : k }
+
 export const permLabel = (k: string, lang: string) => { const m = PERMS[k]; return m ? (lang === 'ar' ? m[0] : m[1]) : k }
 export const actionLabel = (k: string, lang: string) => { const m = ACTIONS[k]; return m ? (lang === 'ar' ? m[0] : m[1]) : k }

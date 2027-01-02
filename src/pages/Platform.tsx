@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { actionLabel, moduleLabel } from '../lib/labels'
 import { supabase, SUPABASE_URL, SUPABASE_KEY } from '../lib/supabase'
 import { createClient } from '@supabase/supabase-js'
 import { useAuth } from '../lib/auth'
@@ -190,7 +191,7 @@ export default function Platform({ tab }: { tab: string }) {
       <Table head={[t('audit.when'), t('common.name'), t('audit.actor'), t('audit.action'), t('common.details')]}>
         {logs.map((l) => <tr key={l.id} className="row-hover"><td className="td whitespace-nowrap text-slate-500">{new Date(l.created_at).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB')}</td>
           <td className="td">{tenants.find((x) => x.id === l.tenant_id)?.name || '—'}</td><td className="td font-semibold">{l.actor_name}</td>
-          <td className="td"><Badge tone="blue">{l.action}</Badge></td><td className="td text-slate-500">{l.detail}</td></tr>)}
+          <td className="td"><Badge tone="blue"><span title={l.action}>{actionLabel(l.action, lang)}</span></Badge></td><td className="td text-slate-500">{l.detail}</td></tr>)}
       </Table></Card>}
 
     {reset && <div className="fixed inset-0 z-50 grid place-items-center bg-navy-900/60 p-4">
