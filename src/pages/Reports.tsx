@@ -22,6 +22,7 @@ export default function Reports() {
   const [lines, setLines] = useState<any[]>([]); const [deps, setDeps] = useState<any[]>([])
   const [hols, setHols] = useState<any[]>([])
 
+  const managed = useManagedEmployeeIds()
   useEffect(() => { (async () => {
     const [e, a, r, l, d, tk, ho] = await Promise.all([
       supabase.from('employees').select('id,first_name,last_name,code,department_id,status,basic_salary,join_date'),
