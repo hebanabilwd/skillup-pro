@@ -24,6 +24,11 @@ Supabase project iwxtafkfgligjzrsxqjs. Build the APK with `bash android/build-ap
 - APK v1.2 (versionCode 2) is BUILT at android/build/aligned.apk, UNSIGNED. Signing needs the keystore
   password via `tools vault write-file --name "SkillUp Pro APK signing keystore"` (user approval pending).
   Try once per run; do not report each refusal.
-- employees.manager_id is empty for all 53 employees: no reporting lines. HR must set department managers
-  from "تعيين مدير للقسم" in the requests page.
+- Reporting lines are now populated (2 Jan): every one of the 17 departments has manager_id set to its first
+  employee by code (Heba approved applying the default), and 36 of 53 employees point at their department
+  manager; the 17 department managers themselves have no manager above them. HR can change any of them from
+  "تعيين مدير للقسم" in the requests page. Note: two different employees are both named هبة نبيل
+  (one in التسويق, one in الموارد البشرية / hr@isg-arias.com).
 - Job descriptions and the company tagline stay English until HR writes them.
+- Arabic UI is complete: statusLabel / permLabel / actionLabel / entityLabel / detailLabel / cycleLabel in
+  src/lib/labels.ts cover the technical keys; only data (names, emails, department English names) stays Latin.
