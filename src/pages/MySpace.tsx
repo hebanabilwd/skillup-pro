@@ -70,7 +70,7 @@ export default function MySpace({ tab }: { tab: string }) {
         {!mmsg.read_at && <button onClick={async () => { await supabase.from('morning_message_log').update({ read_at: new Date().toISOString() }).eq('id', mmsg.id); setMmsg({ ...mmsg, read_at: new Date().toISOString() }) }} className="shrink-0 rounded-lg bg-white px-2 py-1 text-[11px] font-bold text-amber-700 shadow-sm dark:bg-white/10">{lang === 'ar' ? 'تم' : 'OK'}</button>}
       </div>
     </Card>}
-    <div className="grid gap-4 lg:grid-cols-2">
+    {tab === 'profile' && <div className="grid gap-4 lg:grid-cols-2">
       <Card><CardHead title={lang === 'ar' ? 'مأمورياتي' : 'My missions'} right={<Link to="/app/missions" className="text-xs font-semibold text-brand-600">{t('common.details')}</Link>} />
         <div className="px-5 pb-5">
           {(() => { const act = mis.find((x: any) => x.status === 'active'); const last = mis.filter((x: any) => x.status !== 'active')[0]
@@ -95,7 +95,7 @@ export default function MySpace({ tab }: { tab: string }) {
             <p className="truncate text-xs text-slate-500">{n.body || ''}</p>
             <p className="text-[10px] text-slate-400">{fmtDate(n.created_at, lang)}</p></Link>)}
         </div></Card>
-    </div>
+    </div>}
     {tab === 'attendance' && <Card><CardHead title={t('nav.myAttendance')} /><Table head={[t('common.date'), t('att.checkIn'), t('att.checkOut'), t('att.worked'), t('common.status')]}>
       {att.map((a) => <tr key={a.id} className="row-hover"><td className="td">{fmtDate(a.date, lang)}</td><td className="td">{fmtTime(a.check_in)}</td><td className="td">{fmtTime(a.check_out)}</td><td className="td">{Math.round((a.worked_minutes || 0) / 60)}h</td><td className="td"><Badge tone={statusTone(a.status)}>{t('att.' + a.status)}</Badge></td></tr>)}
     </Table></Card>}
