@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { resolveManagedIds } from '../lib/scope'
 import { useI18n, pick } from '../lib/i18n'
 import { Card, CardHead, Stat, Badge, statusTone, BarChart, Donut, LineChart, Avatar, fmtDate, fmtMoney, Spinner, Progress, cn } from '../components/ui'
 import { Users, UserCheck, CalendarDays, Inbox, Wallet, TrendingUp, Cake, Clock, ArrowRight, Megaphone, CheckSquare } from 'lucide-react'
@@ -20,10 +21,8 @@ export default function Dashboard() {
       const today = new Date().toISOString().slice(0, 10)
       const from = new Date(); from.setDate(from.getDate() - 20)
       let depId: string | null = null
-      if (isDeptScoped && profile?.employee_id) {
-        const { data: me } = await supabase.from('employees').select('department_id').eq('id', profile.employee_id).maybeSingle()
-        depId = ((me as any)?.department_id as string) || null
-      }
+      const managedIds = await resolveManagedIds(isDeptScoped, profile?.employee_id)
+      const managedSet = managedIds ? new Set(managedIds) : null
       const [emps, deps, att, trend, reqs, run, anns, tasks] = await Promise.all([
         can('employees.view') ? supabase.from('employees').select('id,first_name,last_name,first_name_ar,last_name_ar,status,department_id,birth_date,join_date,basic_salary,photo_url') : Promise.resolve({ data: [] } as any),
         supabase.from('departments').select('id,name_en,name_ar'),
@@ -32,17 +31,17 @@ export default function Dashboard() {
         can('requests.view') ? supabase.from('requests').select('id,type,title,status,created_at,employee_id').eq('status', 'pending') : Promise.resolve({ data: [] } as any),
         can('payroll.view') ? supabase.from('payroll_runs').select('*').order('month', { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null } as any),
         supabase.from('announcements').select('*').order('published_at', { ascending: false }).limit(3),
-        supabase.from('tasks').select('id,status,priority,due_date'),
+        supabase.from('tasks').select('id,status,priority,due_date,employee_id'),
       ])
-      const ids = depId ? new Set((emps.data || []).filter((x: any) => x.department_id === depId).map((x: any) => x.id)) : null
+      const ids = managedSet
       const sc = (rows: any[]) => (ids ? rows.filter((r: any) => ids.has(r.employee_id)) : rows)
       setD({
-        emps: ids ? (emps.data || []).filter((x: any) => x.department_id === depId) : (emps.data || []),
+        emps: ids ? (emps.data || []).filter((x: any) => ids.has(x.id)) : (emps.data || []),
         deps: deps.data || [],
         att: sc(att.data || []),
         trend: trend.data || [],
         reqs: sc(reqs.data || []),
-        run: run.data, anns: anns.data || [], tasks: tasks.data || [], depId,
+        run: run.data, anns: anns.data || [], tasks: (tasks.data || []).filter((x: any) => !ids || ids.has(x.employee_id)), depId,
         depName: depId ? (((deps.data || []) as any[]).find((x: any) => x.id === depId) || {}) : null,
       })
       setLoading(false)

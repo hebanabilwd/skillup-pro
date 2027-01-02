@@ -28,3 +28,14 @@ export function useManagedEmployeeIds(): string[] | null {
 }
 
 export const inScope = (ids: string[] | null, value?: string | null) => !ids || (!!value && ids.includes(value))
+
+// Same rule as useManagedEmployeeIds, for use inside an async data load.
+export async function resolveManagedIds(restricted: boolean, employeeId?: string | null): Promise<string[] | null> {
+  if (!restricted || !employeeId) return null
+  const { data: deps } = await supabase.from('departments').select('id').eq('manager_id', employeeId)
+  const depIds = (deps || []).map((d: any) => d.id)
+  if (!depIds.length) return [employeeId]
+  const { data: emps } = await supabase.from('employees').select('id').in('department_id', depIds)
+  const list = (emps || []).map((e: any) => e.id)
+  return list.length ? list : [employeeId]
+}

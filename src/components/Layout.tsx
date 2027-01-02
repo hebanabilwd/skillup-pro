@@ -54,6 +54,7 @@ const platformGroups: { label?: string; items: Item[] }[] = [
     { to: '/platform/logs', key: 'nav.audit', icon: ScrollText },
   ] },
 ]
+const MANAGER_HIDDEN = ['/app/recruitment','/app/onboarding','/app/payroll','/app/roles','/app/audit','/app/settings','/app/holidays']
 const mySpace: Item[] = [
   { to: '/app/me', key: 'nav.myProfile', icon: User },
   { to: '/app/me/attendance', key: 'nav.myAttendance', icon: Clock },
@@ -80,7 +81,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     supabase.from('notifications').select('*').or(`profile_id.is.null,profile_id.eq.${profile.id}`).order('created_at', { ascending: false }).limit(12).then(({ data }) => setNotifs(data || []))
   }, [profile])
 
-  const base = isSuper ? platformGroups : groups.map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || can(i.perm)) })).filter((g) => g.items.length)
+  const isDeptMgr = ['department_manager', 'team_lead'].includes(String((role as any)?.key || ''))
+  const base = isSuper ? platformGroups : groups.map((g) => ({ ...g, items: g.items.filter((i) => (!i.perm || can(i.perm)) && !(isDeptMgr && MANAGER_HIDDEN.includes(i.to))) })).filter((g) => g.items.length)
   const brand = tenant?.primary_color || '#1E3A8A'
   const unread = notifs.filter((n) => !n.read_at).length
 
