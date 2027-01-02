@@ -45,7 +45,25 @@ export default function Leave() {
       return toast(m, 'err')
     }
     await supabase.from('audit_logs').insert({ tenant_id: tenant.id, actor_id: profile.id, actor_name: profile.full_name, action: 'request.created', entity: 'requests', detail: form.type })
-    await notify({ tenantId: tenant.id, title: `New ${form.type} request from ${profile.full_name}`, titleAr: `طلب ${form.type} جديد من ${profile.full_name}`, kind: 'leave' })
+    // The department manager gets the push; if the department has no manager we fall back to the whole company.
+    let targets: string[] = []
+    try {
+      const { data: emp } = await supabase.from('employees').select('id,department_id').eq('id', empId).maybeSingle()
+      if (emp?.department_id) {
+        const { data: dep } = await supabase.from('departments').select('manager_id').eq('id', emp.department_id).maybeSingle()
+        if (dep?.manager_id) {
+          const { data: profs } = await supabase.from('profiles').select('id').eq('tenant_id', tenant.id).eq('employee_id', dep.manager_id)
+          targets = (profs || []).map((p: any) => p.id)
+        }
+      }
+    } catch { /* fall back to broadcast below */ }
+    const nTitle = `New ${form.type} request from ${profile.full_name}`
+    const nTitleAr = `طلب ${form.type} جديد من ${profile.full_name}`
+    if (targets.length) {
+      await Promise.all(targets.map((pid) => notify({ tenantId: tenant.id, profileId: pid, title: nTitle, titleAr: nTitleAr, kind: 'leave' })))
+    } else {
+      await notify({ tenantId: tenant.id, title: nTitle, titleAr: nTitleAr, kind: 'leave' })
+    }
     toast(t('common.saved')); setOpen(false); load()
   }
 
